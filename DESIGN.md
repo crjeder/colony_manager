@@ -124,12 +124,7 @@ health penalties caused by
 - New species unlock by level (clearing the funder goal chain earns trust). Funds buy upgrades inside a level: cage capacity, breeding speed, rooms, co-workers.
 - Each run is a ladder of 4-6 levels, about 5-8 minutes each.
 
-## Breeding and genetics
 
-1. **Needs** - basic: food, water. Extended: health, morale, stress. Neglect has visible consequences (sprites change, PA complaints).
-2. **Experiments** - trust-gated risk/reward. Hand them over safely for a fixed fee, or run them yourself for more money and trust at the cost of the subjects' wellbeing.
-3. **Oversight** - the Funder sets goals with deadlines and sends inspectors. The welfare ruleset grows with each level. Cutting corners works until it does not.
-4. **Breeding** - subjects carry genes; offspring inherit by Mendelian rules; goals demand specific genotypes or phenotypes in specific numbers at specific times.
 
 ## Species and progression
 
@@ -268,21 +263,21 @@ some as punishment, some as randome events to make the goals harder to reach
 
 | Actor | Event | Trigger | Choice | Consequence |
 |--|--|--|--|--|
-| Mad Scientist | takes a breeding couple away | unanswered e-mail | | lost animals |
-| Mad Scientist | botches experiment | unanswered e-mail| | needs the same amount of animals quickly (extra task) |
+| Mad Scientist | takes a breeding couple away | unanswered e-mail | purchase replacement (needs "edward river") | lost animals |
+| Mad Scientist | botches experiment | unanswered e-mail| none | needs the same amount of animals quickly (extra task) |
 | Lazy Co-Worker | turns up in frot of a rack| unanswered e-mail | cook coffee | blocks rack (rack unusable) |
-| Bureaucrat | demands experiment proposal | random | print document | failed inspection |
-| Bureaucrat | demands list of animals | high risk | print document | failed inspection |
-| Bureaucrat | demands compliance course | low trust | take course | course successfully completed: trust raise |
+| Bureaucrat | demands experiment proposal | random | print document (needs animal db) | failed inspection |
+| Bureaucrat | demands list of animals | high risk | print document (needs animal db) | failed inspection |
+| Bureaucrat | demands compliance course | low trust | take course | lost time. course successfully completed: trust raise |
 | Animal Keeper | calls in sick | random | back to manual care taking)
 | Animal Keeper | mixes up males and females | random, dependent on number of racks | check sexes | unplaned pregnancy, stress (2 males in one cage) |
 | Animal Keeper | forgets to feed | random, rare | neglected animal |
 | "edward river" | discontinued genetic line | random, increases with the number of animals bought | none | can't buy specific genotypes anymore |
 | "edward river" | shipping delayed | random, increases with the number of animals bought | none | time lost |
-| Environment | diseases | random | | random health penalty |
-| Environment | subjects escape | random, increases with number of animals | | | lost animal |
-| Environment | construction work | random | | random stress penalty |
-| Environment | flooding | random | | healt penalty |
+| Environment | diseases | random | none | random health penalty |
+| Environment | subjects escape | random, increases with number of animals | none | lost animal |
+| Environment | construction work | random | none | random stress penalty |
+| Environment | flooding | random | none | healt penalty |
 | Inspector | health and stress check | random, frequency raises with levels, experiment risk and low trust | | failed inspection lowers trust. at 0 trust, the game ends |
 
 ## Upgrades
