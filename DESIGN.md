@@ -168,12 +168,3 @@ Multiplayer, accounts, backend, art pipeline (text/DOM UI only), mobile-first la
 ## Similar Games
 
 https://store.steampowered.com/app/4435150/Rat_Overflow
-
-## Open questions
-
-- Is the player ever punished morally by the game, or is it purely systemic? (Systemic and in punny e-mails form other characters)
-- Do subjects have visible names/portraits, or are they numbers? (Cohorts numbered, individuals named, but naming is a upgrade which is good for morale.)
-- Real-time ticks or pausable with speed controls? (Pause + speed.)
-- Can the player cull subjects, and is it penalised? (yes, penalties start with 0 and raise by species. selling is an other option. there will be an internal marketplace from level 2 on as buyable upgrade.)
-- Are species unlocked by level only, or can they also be bought early? (no)
-- How is a failed goal handled: retry the level, or lose trust and move on? (loose trust and move on)
