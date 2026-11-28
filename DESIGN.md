@@ -99,13 +99,20 @@ Anything that does not serve one of these is cut.
 - Bureaucrat
 -- demands experiment proposal
 -- list of animals
+-- demands compliance course
 - Animal Keeper
 -- calls in sick
 -- mixes up males and females
 -- forget to feed
+- catalog 
+-- discontinued genetic line
+-- shipping delayed 
 - Environment
 -- diseases
 -- some Welfare rules have direct effects
+-- subjects escape
+-- construction work
+-- flooding
 
 ## Upgrades
 
@@ -117,6 +124,7 @@ Anything that does not serve one of these is cut.
 - animal keeper -> care for basic needs per rack
 - animal db -> list view of animals
 - freezer -> can store embryos, ovule, sperm
+- gene sequencing equipment -> cheaper and faster gene tests
 
 ## Levels
 
@@ -156,3 +164,16 @@ Playable in the Browser, point and click Sierra Adventures style. The games spee
 ## Non-goals
 
 Multiplayer, accounts, backend, art pipeline (text/DOM UI only), mobile-first layout, endless mode, localization, full real-genetics fidelity (linkage maps, polygenic traits).
+
+## Similar Games
+
+https://store.steampowered.com/app/4435150/Rat_Overflow
+
+## Open questions
+
+- Is the player ever punished morally by the game, or is it purely systemic? (Systemic and in punny e-mails form other characters)
+- Do subjects have visible names/portraits, or are they numbers? (Cohorts numbered, individuals named, but naming is a upgrade which is good for morale.)
+- Real-time ticks or pausable with speed controls? (Pause + speed.)
+- Can the player cull subjects, and is it penalised? (yes, penalties start with 0 and raise by species. selling is an other option. there will be an internal marketplace from level 2 on as buyable upgrade.)
+- Are species unlocked by level only, or can they also be bought early? (no)
+- How is a failed goal handled: retry the level, or lose trust and move on? (loose trust and move on)
