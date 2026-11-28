@@ -1,10 +1,9 @@
 # Colony Manager - Design
 
-Draft. Items marked (ASSUME) are defaults I picked; change them freely.
-
 ## Story
 
-You are the colony manager of a private breeding and research facility. Your test subjects live in a small colony you keep alive, productive, and (mostly) unharmed. You answer to a funder who wants specific results by specific dates. Tone: dark comedy - corporate euphemisms, absurd memos, subjects with personalities.
+You are the colony manager of a private breeding and research facility. Your test subjects live in a small colony you keep alive, productive, and (mostly) unharmed. You answer to a funder who wants specific results by specific dates. Tone: dark comedy - corporate euphemisms, absurd memos, subjects with personalities. Those are one form of punishment. The other is systemic. Cohorts are numbered, higher animals are individually named, but naming is a upgrade which is good for morale.
+Species are unlocked by level. A fialed golal means lost trust but the game moves on.
 
 ## Characters
 
@@ -69,6 +68,7 @@ Anything that does not serve one of these is cut.
 -- ethics-review paperwork costs time and funds.
 - Core tension: deadline pressure pushes toward overcrowding and inbreeding; welfare rules punish exactly that.
 - Moral consequence is systemic (inspections, trust, morale), or narrated judgment by funder.
+- Culling is possible but penalised. Penalties start with 0 and raise by species. Selling animals to other researchers is an other option. There will be an internal marketplace from level 2 on as buyable upgrade.
 
 ## Win / lose
 
@@ -141,15 +141,18 @@ Anything that does not serve one of these is cut.
 **v1 (vertical slice):** flies only, food + funds, 1 room, no breeding trait, 1 funder goal with deadline, no welfare rules, 1 random event, starvation lose condition.
 **v1 full:** 2-3 species, about 6 levels, 4-6 traits, 3-4 rooms, experiments, data-driven events (about 30), funder goals and inspections, save/export.
 
+## Setting
+
+Tree rooms:
+- Office
+- Lab
+- animal housing room
+The rooms are in a row, in the order above connected by doors. 
+
+## Technology
+
+Playable in the Browser, point and click Sierra Adventures style. The games speed can be controlled by the user (speed = 0 is paused)
+
 ## Non-goals
 
 Multiplayer, accounts, backend, art pipeline (text/DOM UI only), mobile-first layout, endless mode, localization, full real-genetics fidelity (linkage maps, polygenic traits).
-
-## Open questions
-
-- Is the player ever punished morally by the game, or is it purely systemic? (Systemic and in punny e-mails form other characters)
-- Do subjects have visible names/portraits, or are they numbers? (Cohorts numbered, individuals named, but naming is a upgrade which is good for morale.)
-- Real-time ticks or pausable with speed controls? (Pause + speed.)
-- Can the player cull subjects, and is it penalised? (yes, penalties start with 0 and raise by species. selling is an other option. there will be an internal marketplace from level 2 on as buyable upgrade.)
-- Are species unlocked by level only, or can they also be bought early? (no)
-- How is a failed goal handled: retry the level, or lose trust and move on? (loose trust and move on)
