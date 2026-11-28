@@ -84,6 +84,35 @@ subjects carry genes; offspring inherit by Mendelian rules; funder goals demand 
 - realistic genetics
 - cohort crosses work (L1 only) basically randomized whith a ??? towards the goal. realistic genetics is introduced at L2.
 
+#### Loci and phenotypes
+- v1: 2 loci per species (a marker locus and a gameplay locus), complete dominance. Later: up to 4 loci, incomplete dominance, linked loci, mutation events.
+- Optional defect locus (recessive, "wobbly"), counted separately from the loci above.
+- Flies: sepia eyes (se, recessive; real autosomal marker) and vestigial wings (vg, recessive; real; flightless flies cannot escape). Mice: albino (c, recessive; real) and docility (d, recessive; fictional). Rats: hooded (h, recessive) and docility. Hardiness and fertility modifiers are fictional game genes. White eye is X-linked in real flies and is left for a post-v1 sex-linkage level.
+- Phenotype map: marker = goal marker, hardiness = health, docility = stress, fertility = litter size. Recessive defect alleles cause inbreeding risk, so narrow gene pools are punished.
+
+#### Hidden genotypes (the core skill)
+- Every subject always shows its phenotype. A genotype is known or unknown.
+- Known: founders that arrive with papers, recessive phenotypes (aa is the only way to look recessive), and anything tested.
+- Unknown: a dominant phenotype may be AA or Aa.
+- Punnett preview: for a chosen pairing it shows the offspring probabilities weighted by what is known. An unknown dominant parent contributes 1/3 AA and 2/3 Aa (or the posterior if more is known). Reading the bars and deciding what to test is the skill.
+- Tools to find out: a test cross (free, costs a generation) or a gene test (funds and days; the gene sequencing upgrade halves both).
+
+#### Sex, ratio, fertility
+- Each species has an optimal male:female ratio (1:2 for all v1 species). Yield factor is 1.0 at the optimum and falls by 25% per 1.0x of deviation, floor 0.5. A cage without both sexes breeds nothing.
+- Litter or clutch size = species base x fertility genotype x ratio factor. Breeding stops in an overfull cage.
+- Offspring sex is 50/50. Offspring get one random allele from each parent per locus.
+
+#### Cohorts and individuals
+- Flies are cohorts: counts per phenotype class, no names. Internally genotype counts are tracked; offspring are drawn from the expected ratios with sampling noise. The UI shows phenotype counts, and for a dominant class the expected genotype split as ratios until a sample test refines it.
+- Mice and rats are individuals: ID, genotype knowledge, phenotype, stats, traits.
+- The player picks breeding pairs or cohorts; there is no auto-breeding.
+
+#### Lines and certificates (proposal)
+A "true-breeding line" is a labelled population with a certificate:
+- **Verified line (genotype G, N breeders):** at least N breeders with at least N/2 of each sex, all with known homozygous genotype for every locus in G. Recessive phenotypes count as verified; dominant ones need a gene test.
+- **Proven line:** a Verified line plus one clean generation: a litter or sample of at least 20 flies, or one litter of mammals, from two certified breeders in which every offspring matches G.
+- Certificates are checked at delivery. A goal asks for one or the other; Proven pays more.
+
 ### Punishment
 - the Mad Scientist, Lazy Co-Worker and Bueraucrat show up as one form of punishment (they cost resources and time). 
 - Funders e-mails have to be answered in time or he sends more e-mails or an Inspector.
@@ -119,55 +148,19 @@ health penalties caused by
 - miscarrige
 
 ## Species and progression
-- Start: fruit flies (Drosophila). Short generation time, cheap, large cohorts, teaches Mendel with few loci.
-- Ladder: flies -> mice -> rats -> rabbits or zebrafish -> ultimately (not in v1) white collar workers and the funder is an LLM testing it's abilities on the workers. breeding is (partitially :-) replaced by hiring) . Each tier has longer generation time, higher cost, smaller litters, individually named subjects, stricter welfare rules, and bigger payouts.
-- New species unlock by level (clearing the funder goal chain earns trust). Funds buy upgrades inside a level: cage capacity, breeding speed, rooms, co-workers.
-- Each run is a ladder of 4-6 levels, about 5-8 minutes each.
-
-
-
-## Species and progression
 
 - v1 ladder: fruit flies (Drosophila) -> mice -> rats. Each tier has a longer generation time, higher cost, smaller or equal litters per cycle, individually tracked subjects, stricter welfare rules and bigger payouts.
 - Post-v1: rabbits. Zebrafish are dropped (large clutches contradict the ladder). Final endgame (not v1): white-collar workers, breeding is partly replaced by hiring, and the Funder turns out to be an LLM testing its abilities on them.
 - New species unlock by level. Each run is a ladder of 6 levels, about 5-8 minutes each.
 - Each level starts from a defined stock, funds and shop. Funds and upgrades do not carry over. Trust does.
 
-## Breeding and genetics
 
-### Loci and phenotypes
-- v1: 2 loci per species (a marker locus and a gameplay locus), complete dominance. Later: up to 4 loci, incomplete dominance, linked loci, mutation events.
-- Optional defect locus (recessive, "wobbly"), counted separately from the loci above.
-- Flies: sepia eyes (se, recessive; real autosomal marker) and vestigial wings (vg, recessive; real; flightless flies cannot escape). Mice: albino (c, recessive; real) and docility (d, recessive; fictional). Rats: hooded (h, recessive) and docility. Hardiness and fertility modifiers are fictional game genes. White eye is X-linked in real flies and is left for a post-v1 sex-linkage level.
-- Phenotype map: marker = goal marker, hardiness = health, docility = stress, fertility = litter size. Recessive defect alleles cause inbreeding risk, so narrow gene pools are punished.
 
-### Hidden genotypes (the core skill)
-- Every subject always shows its phenotype. A genotype is known or unknown.
-- Known: founders that arrive with papers, recessive phenotypes (aa is the only way to look recessive), and anything tested.
-- Unknown: a dominant phenotype may be AA or Aa.
-- Punnett preview: for a chosen pairing it shows the offspring probabilities weighted by what is known. An unknown dominant parent contributes 1/3 AA and 2/3 Aa (or the posterior if more is known). Reading the bars and deciding what to test is the skill.
-- Tools to find out: a test cross (free, costs a generation) or a gene test (funds and days; the gene sequencing upgrade halves both).
-
-### Sex, ratio, fertility
-- Each species has an optimal male:female ratio (1:2 for all v1 species). Yield factor is 1.0 at the optimum and falls by 25% per 1.0x of deviation, floor 0.5. A cage without both sexes breeds nothing.
-- Litter or clutch size = species base x fertility genotype x ratio factor. Breeding stops in an overfull cage.
-- Offspring sex is 50/50. Offspring get one random allele from each parent per locus.
-
-### Cohorts and individuals
-- Flies are cohorts: counts per phenotype class, no names. Internally genotype counts are tracked; offspring are drawn from the expected ratios with sampling noise. The UI shows phenotype counts, and for a dominant class the expected genotype split as ratios until a sample test refines it.
-- Mice and rats are individuals: ID, genotype knowledge, phenotype, stats, traits.
-- The player picks breeding pairs or cohorts; there is no auto-breeding.
-
-### Lines and certificates (proposal)
-A "true-breeding line" is a labelled population with a certificate:
-- **Verified line (genotype G, N breeders):** at least N breeders with at least N/2 of each sex, all with known homozygous genotype for every locus in G. Recessive phenotypes count as verified; dominant ones need a gene test.
-- **Proven line:** a Verified line plus one clean generation: a litter or sample of at least 20 flies, or one litter of mammals, from two certified breeders in which every offspring matches G.
-- Certificates are checked at delivery. A goal asks for one or the other; Proven pays more.
 
 ## Funder goals
 - A goal is {deliverable, count, deadline}. Deliverable types: any subjects, subjects with a phenotype, true-breeding line of a genotype.
 - Example ladder: L1 "100 flies by day 20". L2 "40 white-eyed flies by day 25". L3 "30 docile mice by day 30".
-- Hit the goal: payout and trust. Miss it: funds and trust penalty; missing too many ends the run.
+- Hit the goal: payout and trust. Miss it: funds and trust penalty; missing too many ends the level.
 
 - A goal is {deliverable, count, deadline}. Deliverables: any subjects, subjects with a phenotype, a Verified or Proven line.
 - Goals form a chain per level. The next goal arrives by e-mail when the previous one is delivered.
@@ -269,16 +262,16 @@ some as punishment, some as randome events to make the goals harder to reach
 | Bureaucrat | demands experiment proposal | random | print document (needs animal db) | failed inspection |
 | Bureaucrat | demands list of animals | high risk | print document (needs animal db) | failed inspection |
 | Bureaucrat | demands compliance course | low trust | take course | lost time. course successfully completed: trust raise |
-| Animal Keeper | calls in sick | random | back to manual care taking)
+| Animal Keeper | calls in sick | random | none | back to manual care taking |
 | Animal Keeper | mixes up males and females | random, dependent on number of racks | check sexes | unplaned pregnancy, stress (2 males in one cage) |
-| Animal Keeper | forgets to feed | random, rare | neglected animal |
+| Animal Keeper | forgets to feed | random, rare | none | neglected animal |
 | "edward river" | discontinued genetic line | random, increases with the number of animals bought | none | can't buy specific genotypes anymore |
 | "edward river" | shipping delayed | random, increases with the number of animals bought | none | time lost |
 | Environment | diseases | random | none | random health penalty |
 | Environment | subjects escape | random, increases with number of animals | none | lost animal |
 | Environment | construction work | random | none | random stress penalty |
 | Environment | flooding | random | none | healt penalty |
-| Inspector | health and stress check | random, frequency raises with levels, experiment risk and low trust | | failed inspection lowers trust. at 0 trust, the game ends |
+| Inspector | health and stress check | random, frequency raises with levels, experiment risk and low trust | | failed inspection lowers trust. |
 
 ## Upgrades
 
