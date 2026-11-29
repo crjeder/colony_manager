@@ -6,7 +6,7 @@ Status: draft 3. This file owns the rules. LEVELS.md owns the data (balance cons
 
 You start as an animal keeper at a private breeding and research facility, looking after one bottle of fruit flies. Keep them alive and productive and you are promoted to colony manager (the Funder presents a sash for "job well done"). From then on you answer to the Funder, who wants specific results by specific dates.
 
-Tone: dark comedy. Corporate euphemisms, a funder who writes absurd e-mails, subjects with personalities. Punishment is narrated (memos, the Funder's judgement) and systemic (trust, inspections, stress).
+Tone: dark comedy. Corporate euphemisms, a funder who writes absurd e-mails, subjects with personalities. Punishment is narrated (e-mails, the Funder's judgement) and systemic (trust, inspections, stress).
 
 Cohorts (flies) are numbered. Higher animals get an ID ("Mouse 4711"). The name tags upgrade lets you name them, which lowers their stress and makes culling and hand-overs read worse in the narration.
 
@@ -14,7 +14,7 @@ Species are unlocked by level. A missed goal costs funds and trust; a second mis
 
 ## Genre and references
 
-A management sim in the structure of Theme Hospital (1997): a level is a facility with an objective list, staff to hire, rooms to equip, random emergencies, a PA announcer and visiting inspectors. Presentation is 90s point and click on fixed 320x200 backdrops (see Rooms and presentation).
+A management sim in the structure of Theme Hospital (1997): a level is a facility with an objective list, staff to hire, rooms to equip, random emergencies, funder e-mails, memos and visiting inspectors. Presentation is 90s point and click on fixed 320x200 backdrops (see Rooms and presentation).
 
 | Theme Hospital | Colony Manager |
 |---|---|
@@ -24,10 +24,10 @@ A management sim in the structure of Theme Hospital (1997): a level is a facilit
 | Research department | Experiments (own-run or hand-over) |
 | Hire doctors, nurses, janitors | Hire keepers |
 | Emergencies | Events (Mad Scientist, Bureaucrat, ...) |
-| PA announcer | e-mails from funder: deadlines, inspections, absurd notices |
+| PA announcer | memos from funder: deadlines, inspections and e-mais with absurd notices |
 | Cash | Funds |
 
-90s constraints we keep: fixed resolution, fixed 16-colour palette, two-button cursor, message boxes, manual save slots (no autosave), a printed-manual feel (the Welfare Handbook and the Geneticist's Handbook are in-game objects), no tutorial pop-ups beyond the PA announcer.
+90s constraints we keep: fixed resolution, fixed 16-colour palette, two-button cursor, message boxes, manual save slots (no autosave), a printed-manual feel (the Welfare Handbook and the Geneticist's Handbook are in-game objects), no tutorial pop-ups beyond the funder memos.
 
 ## Characters
 
@@ -143,7 +143,7 @@ A line is a labelled group of breeders. Line goals are inspected in place: the b
 ## Funder goals
 
 - A goal is {deliverable, count, window, provenance}. Deliverables: subjects of any phenotype, subjects with a phenotype or known genotype, a Verified or Proven line.
-- **Goal board** (Office wall): lists the level's whole goal chain from day 0, with counts and windows, so players can plan. Goals become active one at a time; a goal's window starts when the previous goal is delivered. The PA announces each activation.
+- **Goal board** (Office wall): lists the level's whole goal chain from day 0, with counts and windows, so players can plan. Goals become active one at a time; a goal's window starts when the previous goal is delivered. The funder memo anounces each activation.
 - **Provenance:** a goal marked "bred in-house" (the default) only accepts subjects born in the colony. Offspring of bought animals count as bred in-house. Goals marked "any source" also accept catalog animals.
 - **Eligible:** matches the deliverable and provenance, has reached deliverable age (flies adult, mammals weaned), and is not reserved or line stock.
 - **Delivery:** the Courier comes automatically when eligible stock reaches the open count + 2, or at the deadline. The player can call the Courier at any time to ship a partial batch. Partial deliveries add up. The Courier picks randomly among eligible subjects; mark subjects "reserve" to keep them. Delivered subjects leave the colony.
@@ -246,10 +246,10 @@ This table is the only definition of failure.
 - Flies (cohorts): counts per phenotype class, one health and stress value per cohort, no names.
 - Mice and rats (individuals): ID (name with name tags), health, stress, genotype knowledge, phenotype. Subjects can die; a death raises the stress of cage mates.
 
-## Memos and e-mail
+## Funder e-mail and memos
 
-- **Memos** carry everything that matters: goal activations, inspection notices, event choices. They appear on the Office desk and the PA reads them out.
-- **E-mail:** the laptop on the Office desk shows a mail icon with the unread count. Mail content is never important: business fluff, absurd and funny. Each mail has 2-3 reply buttons that all do the same thing.
+- **Memos** carry everything that matters: goal activations, inspection notices, event choices. They appear on the Office desk.
+- **E-mail:** the desktop PC on the Office desk shows a mail icon with the unread count. Mail content is never important: business fluff, absurd and funny. Each mail has 2-3 reply buttons that all do the same thing.
 - Unanswered mail is the punishment hook: for each day a mail is older than 5 days, there is a 10% chance of a punishment event (Mad Scientist, Lazy Co-Worker, Bureaucrat). Answering is one click.
 
 ## Events
@@ -260,18 +260,19 @@ L1-L3 events are scripted (fixed day, same every run). From L4, each level keeps
 |---|---|---|---|---|
 | Mad Scientist | takes a breeding couple | unanswered mail; scripted L3, L6 | pay to keep them, or accept the surplus fee | the couple leaves the colony |
 | Mad Scientist | botched experiment | unanswered mail; scripted L4 | supply N subjects within 5 days | trust -5 |
-| Lazy Co-Worker | blocks a rack for 3 days | unanswered mail; scripted L1 | make coffee ($10) to end it after 1 day | no feeding, cleaning or moving in that rack; animals inside keep breeding |
+| Mad Scientist | forgets to close the freezer | random from L4 | use content to breed animals (potietal overbreeding) | loose the backup |
+| Lazy Co-Worker | blocks a rack for 1 day | unanswered mail; scripted L1 | make coffee ($10) to end it after 1 hour | no feeding, cleaning or moving in that rack; animals inside keep breeding |
 | Bureaucrat | experiment proposal | random, from L4 | print it (animal db) or 1 day of keeper time | counts as a failed rule at the next inspection |
 | Bureaucrat | list of animals | after a High-risk experiment | print it (animal db) or 2 days of keeper time | counts as a failed rule at the next inspection |
 | Bureaucrat | compliance course | trust below 25 | take it: 1 day of keeper time, trust +3 | trust -3 |
 | Keeper | calls in sick | scripted L2, L3, L7; random from L4 | manual care | neglect in that room |
 | Keeper | mixes up sexes | random from L4, more likely with more racks | check the cage (click) | two males in a cage or an unplanned pregnancy |
 | Keeper | forgets to feed | random from L4, rare | refill by hand | one cage unfed for a day |
-| Edward River | discontinued line | random from L4, more likely the more you buy | restore from the freezer | that genotype cannot be bought this level |
-| Edward River | shipping delayed | scripted L1 (first order); random later | none | +1 or 2 days |
+| Edward Creek | discontinued line | random from L4, more likely the more you buy | restore from the freezer | that genotype cannot be bought this level |
+| Edward Creek | shipping delayed | scripted L1 (first order); random later | none | +1 or 2 days |
 | Environment | disease in a cage | random from L4; scripted L5 | medicine, or isolate (cage stops breeding 7 days) | health -5 per day |
 | Environment | escape | random, scales with animal count | none | lose one animal or 5% of a cohort; vestigial flies cannot escape |
-| Environment | construction work | scripted L5 | ear defenders ($300) | stress +20 in that room |
+| Environment | construction work | scripted L5 | move racks to an another room | stress +20 in that room |
 | Environment | flooding | scripted L6 | move the cages to free rack slots or another room within 2 days | cleanliness 0 in the flooded racks |
 | Inspector | inspection | scripted per level; extra from L5 | prepare | see Welfare rules |
 
@@ -280,7 +281,7 @@ L1-L3 events are scripted (fixed day, same every run). From L4, each level keeps
 Every item is available in every level in v1, with two exceptions: hiring keepers starts in L2 (story), and gene tests and the gene sequencer start in L2. Prices are in LEVELS.md.
 
 - Infrastructure: bottles or cages, racks, animal rooms.
-- Edward River catalog: enables buying subjects. Catalog animals are not "bred in-house".
+- Edward Creek catalog: enables buying subjects. Catalog animals are not "bred in-house".
 - Internal market: sell subjects at 50% of the catalog price.
 - Keeper: serves one animal room.
 - Animal db: list view of all cohorts and animals (without it you page through a clipboard); prints Bureaucrat paperwork.
@@ -293,11 +294,11 @@ Every item is available in every level in v1, with two exceptions: hiring keeper
 ## Rooms and presentation
 
 - Rooms in a row, connected by door arrows: Office, Lab, Animal room 1, and any bought animal rooms after it. L1 starts with all three base rooms.
-  - Office: goal board, laptop (mail), catalog and market terminal, Welfare Handbook, Geneticist's Handbook, hiring.
+  - Office: goal board, desktop PC (mail), catalog and market terminal, Welfare Handbook, Geneticist's Handbook, hiring.
   - Lab: experiment bench, Mad Scientist's desk (hand-overs and surplus), gene test machine (from L2).
   - Animal room: up to 6 racks; feeding, cleaning, petting, moving subjects.
-- No walking avatar. The cursor is the manager's hand. Clicking a door arrow changes room instantly. "Blocked" means the object is unusable, not that the way is blocked.
-- Screen: 320x200, fixed 16-colour palette, 8x8 bitmap font. Top 12 px status bar (day, funds, trust, speed buttons, mail icon). Middle 148 px is the room backdrop with clickable hotspots. Bottom 40 px is the message box for look-at text, PA announcements and context buttons.
+- Walking avatar (Sierra Adventures style). The avatar needs to walk to the correct location to use resources like the PC. Clicking a door lets the avatar walk to it, when it has reached the door, the room changes. "Blocked" means the object is unusable, avatar still can walk around.
+- Screen: 320x200, fixed 16-colour palette, 8x8 bitmap font. Top 12 px status bar (day, funds, trust, speed buttons, mail icon). Middle 148 px is the room backdrop with clickable hotspots. Bottom 40 px is the message box for look-at text and context buttons.
 - Left click = Do (select, use, confirm). Right click = Look (description, joke, or the exact percentage behind a chance).
 - Windows (Punnett grid, cohort card, experiment sheet, mail, goal board) are drawn inside the 320x200 canvas, not as DOM. The two-locus Punnett grid (16 cells) is the layout to prototype first.
 - Art: one backdrop per room, small sprites (staff 16x24, mouse and rat 12x8, bottles), flies as moving specks (1 speck = about 10 flies). 2-4 animation frames at most.
@@ -350,11 +351,11 @@ Multiplayer, accounts, backend, high-resolution or animated art beyond the budge
 
 - https://store.steampowered.com/app/4435150/Rat_Overflow
 - Theme Hospital (Bullfrog, 1997): the structural model.
-- Sierra SCI adventures: the interface model (two-button cursor, message boxes, look-at jokes).
+- Sierra SCI adventures: visual style, point and click, message boxes, look-at jokes.
 
 ## Decisions (draft 3)
 
-1. Theme Hospital is the structure model; Sierra is only the interface.
+1. Theme Hospital is the structure model; Sierra is only the interface / visuals.
 2. 1 day = 4 s; trust tiers at 25/50/75; T_min uses a 90% success bar.
 3. Hidden genotypes with known/unknown tracking and pedigree priors; no fly gene tests in v1; sex linkage after v1.
 4. Rabbits after v1; zebrafish dropped.
