@@ -6,7 +6,7 @@ Status: draft 3. This file owns the rules. LEVELS.md owns the data (balance cons
 
 You start as an animal keeper at a private breeding and research facility, looking after one bottle of fruit flies. Keep them alive and productive and you are promoted to colony manager (the Funder presents a sash for "job well done"). From then on you answer to the Funder, who wants specific results by specific dates.
 
-Tone: dark comedy. Corporate euphemisms, absurd memos and e-mails, a PA announcer, subjects with personalities. Punishment is narrated (memos, the Funder's judgement) and systemic (trust, inspections, stress).
+Tone: dark comedy. Corporate euphemisms, a funder who writes absurd e-mails, subjects with personalities. Punishment is narrated (memos, the Funder's judgement) and systemic (trust, inspections, stress).
 
 Cohorts (flies) are numbered. Higher animals get an ID ("Mouse 4711"). The name tags upgrade lets you name them, which lowers their stress and makes culling and hand-overs read worse in the narration.
 
@@ -24,7 +24,7 @@ A management sim in the structure of Theme Hospital (1997): a level is a facilit
 | Research department | Experiments (own-run or hand-over) |
 | Hire doctors, nurses, janitors | Hire keepers |
 | Emergencies | Events (Mad Scientist, Bureaucrat, ...) |
-| PA announcer | PA announcer: deadlines, inspections, absurd notices |
+| PA announcer | e-mails from funder: deadlines, inspections, absurd notices |
 | Cash | Funds |
 
 90s constraints we keep: fixed resolution, fixed 16-colour palette, two-button cursor, message boxes, manual save slots (no autosave), a printed-manual feel (the Welfare Handbook and the Geneticist's Handbook are in-game objects), no tutorial pop-ups beyond the PA announcer.
@@ -293,7 +293,7 @@ Every item is available in every level in v1, with two exceptions: hiring keeper
 ## Rooms and presentation
 
 - Rooms in a row, connected by door arrows: Office, Lab, Animal room 1, and any bought animal rooms after it. L1 starts with all three base rooms.
-  - Office: goal board, laptop (mail), memo tray, catalog and market terminal, Welfare Handbook, Geneticist's Handbook, hiring.
+  - Office: goal board, laptop (mail), catalog and market terminal, Welfare Handbook, Geneticist's Handbook, hiring.
   - Lab: experiment bench, Mad Scientist's desk (hand-overs and surplus), gene test machine (from L2).
   - Animal room: up to 6 racks; feeding, cleaning, petting, moving subjects.
 - No walking avatar. The cursor is the manager's hand. Clicking a door arrow changes room instantly. "Blocked" means the object is unusable, not that the way is blocked.
