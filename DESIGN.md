@@ -6,7 +6,7 @@ Status: draft 2. This file owns the rules. LEVELS.md owns the data (biology cons
 
 You start as an animal keeper at a private breeding and research facility, looking after one bottle of fruit flies. Keep them alive and productive and you are promoted to colony manager (the Funder presents a sash for "job well done"). From then on you answer to the Funder, who wants specific results by specific dates.
 
-Tone: dark comedy. Corporate euphemisms, absurd memos, a PA announcer, subjects with personalities. Punishment is narrated (memos, the Funder's judgement) and systemic (trust, inspections, morale).
+Tone: dark comedy. Corporate euphemisms, a funder who writes absurd e-mails, subjects with personalities. Punishment is narrated (memos, the Funder's judgement) and systemic (trust, inspections, stress).
 
 Cohorts (flies) are numbered. Higher animals get an ID ("Mouse 4711"). The Naming upgrade lets you give them names, which raises morale and makes culling and hand-overs read worse in the narration.
 
@@ -24,10 +24,10 @@ A management sim in the structure of Theme Hospital (1997): a level is a facilit
 | Research department | Experiments (own-run or hand-over) |
 | Hire doctors, nurses, janitors | Hire keepers, later more co-workers |
 | Emergencies | Events (Mad Scientist, Bureaucrat, ...) |
-| PA announcer | PA announcer: deadlines, inspections, absurd notices |
+| PA announcer | e-mails from funder: deadlines, inspections, absurd notices |
 | Cash | Funds |
 
-90s constraints we keep: fixed resolution, fixed 16-colour palette, two-button cursor, message boxes, manual save slots (no autosave), a printed-manual feel (the Welfare Handbook is an in-game object), no tutorial pop-ups beyond the PA announcer.
+90s constraints we keep: fixed resolution, fixed 16-colour palette, two-button cursor, message boxes, manual save slots (no autosave), a printed-manual feel (the Welfare Handbook is an in-game object), no tutorial pop-ups beyond the e-mails.
 
 ## Characters
 
@@ -291,7 +291,7 @@ some as punishment, some as randome events to make the goals harder to reach
   - Lab: experiment bench, Mad Scientist's desk (hand-overs), gene test machine.
   - Animal housing: racks, cages, feeding and cleaning.
 - No walking avatar. The cursor is the manager's hand. Clicking a door arrow changes room instantly; there is no travel time. "Blocked" means the object is unusable, not that the way is blocked.
-- Screen: 320x200, fixed 16-colour palette, 8x8 bitmap font. Top 12 px status bar (day, funds, trust, speed buttons). Middle 148 px is the room backdrop with clickable hotspots. Bottom 40 px is the message box for look-at text, PA announcements and context buttons.
+- Screen: 320x200, fixed 16-colour palette, 8x8 bitmap font. Top 12 px status bar (day, funds, trust, speed buttons). Middle 148 px is the room backdrop with clickable hotspots. Bottom 40 px is the message box for look-at text, e-mails and context buttons.
 - Left click = Do (select, use, confirm). Right click = Look (description or joke).
 - Windows (Punnett grid, cohort card, experiment sheet, e-mail) are drawn inside the 320x200 canvas, not as DOM.
 - Art: one backdrop per room, small sprites (staff 16x24, mouse and rat 12x8, bottles), flies as moving specks (1 speck = about 10 flies). 2-4 animation frames at most.
