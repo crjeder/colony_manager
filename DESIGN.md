@@ -339,7 +339,7 @@ Purpose: prove that reading the preview and managing bottles is fun for about 5 
 
 ## Technology
 
-- Playable in the browser. One HTML5 canvas, logical 320x200, integer upscale, nearest-neighbour scaling. Mouse only.
+- Playable in the browser. One HTML5 canvas, 640x480 (UI laid out in 320x240 units at 2x), art painted at native resolution and snapped to the fixed palette, integer upscale, nearest-neighbour scaling. Mouse only.
 - Plain JavaScript, no backend. The simulation is a pure function of state and a seeded RNG so it can be tested headless. Scripted events are part of the level data.
 - Game speed is user-controlled (speed = 0 is paused).
 - Save: manual slots in localStorage; export later.
