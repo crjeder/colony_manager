@@ -1,6 +1,6 @@
 # Colony Manager - Design
 
-Draft. Items marked (ASSUME) are defaults I picked; change them freely.
+Status: draft 3. This file owns the rules. LEVELS.md owns the data (balance constants, biology, levels, goals, contracts, experiments).
 
 ## Fantasy
 You are the director of a private breeding and research facility. Your test subjects live in a small colony you keep alive, productive, and (mostly) unharmed. You answer to a funder who wants specific results by specific dates. Tone: dark comedy - corporate euphemisms, absurd memos, subjects with personalities.
@@ -12,7 +12,16 @@ You are the director of a private breeding and research facility. Your test subj
 4. Decide: answer events, run or skip experiments, spend funds on upgrades.
 5. Repeat, with rising demands.
 
+## Time
+
+- 1 game day = 4 seconds at speed 1. Speeds: 0 (pause), 1, 2, 4. Everything can be done while paused.
+- A level is designed for 5-7 minutes at speed 1, about 70-105 game days.
+- Deadlines are computed, not guessed: window = ceil(T_min x (1 + margin)).
+- **T_min** is the first day (counted from the goal becoming active) by which perfect play from the level's start stock, with enough funds and no random events, meets the count with at least 90% probability. Perfect play may use any upgrade or catalog purchase the goal allows.
+- The margin shrinks with the level: L1 100%, L2 80%, L3 60%, L4 45%, L5 35%, L6 25%, L7 20%.
+
 ## Pillars
+
 Anything that does not serve one of these is cut.
 1. **Needs** - subjects have food, health, morale, stress. Neglect has visible consequences.
 2. **Experiments** - risk/reward actions that earn funds and results but cost subjects' wellbeing.

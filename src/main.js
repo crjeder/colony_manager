@@ -1,22 +1,25 @@
-import { newState } from "./state.js";
-import { tick } from "./sim.js";
-import { load, save } from "./save.js";
-import { render } from "./ui.js";
+import { newState, tick, act } from "./sim.js";
+import { createScreen } from "./screen.js";
+import { draw } from "./ui.js";
 
-let state = load();
+const DAY_MS = 4000; // 1 day = 4 s at speed 1
+const seed = () => (Math.random() * 2 ** 32) >>> 0;
 
-setInterval(() => {
-  state = tick(state);
-  save(state);
-  render(state);
-}, 1000);
+const game = {
+  state: newState(seed()),
+  speed: 1,
+  replied: false,
+  setSpeed(v) { game.speed = v; },
+  act(a) { game.state = act(game.state, a); },
+  restart() { game.state = newState(seed()); game.speed = 1; game.replied = false; },
+};
 
-document.addEventListener("click", (e) => {
-  if (e.target.id === "reset") {
-    state = newState();
-    save(state);
-    render(state);
-  }
-});
-
-render(state);
+const scr = createScreen(document.getElementById("screen"));
+let last = performance.now(), acc = 0;
+(function frame(now) {
+  acc += (now - last) * game.speed;
+  last = now;
+  while (acc >= DAY_MS) { acc -= DAY_MS; game.state = tick(game.state); }
+  draw(scr, game, now);
+  requestAnimationFrame(frame);
+})(last);
