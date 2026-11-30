@@ -2,10 +2,13 @@ import {
   GOALS, CAP, SLOTS, BOTTLE_COST, MEDIUM_COST, COFFEE_COST, overdueWindow, blocked,
   flyCount, broodCount, sepiaCount, eligibleCount, preview,
 } from "./sim.js";
+import { ART, COL } from "./art.js";
 
-const view = { sel: 1, win: null, look: null };
+// px/tx/tf: keeper position, walk target and facing at the target (logical x, feet on y 196)
+const view = { sel: 1, win: null, look: null, px: 84, tx: 84, tf: 1, face: 1, t: 0 };
+const goTo = (x, f) => { view.tx = x; view.tf = f; };
 
-const SLOT_X = [88, 172], BY = 52, BW = 40, BH = 68;
+const SLOT_X = [104, 176], STAND = [[84, 1], [236, -1]], BY = 54, BW = 40, BH = 68;
 const hash = (n) => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); return (n ^ (n >>> 16)) >>> 0; };
 const pct = (q) => (q * 100).toFixed(q < 0.1 ? 1 : 0) + "%";
 const oneIn = (q) => (q <= 0 ? "no sepia" : q >= 0.99 ? "all sepia" : `about 1 in ${Math.max(2, Math.round(1 / q))} sepia`);
@@ -38,10 +41,11 @@ function goalLine(s, i) {
 
 function drawBottle(scr, s, b, t, x) {
   const sel = view.sel === b.id;
-  scr.rect(x + 14, BY - 6, 12, 7, 15); // cotton plug
-  scr.box(x, BY, BW, BH, 3, sel ? 15 : 7);
+  if (sel) [[x - 2, BY - 10, BW + 4, 1], [x - 2, BY + BH + 1, BW + 4, 1], [x - 2, BY - 10, 1, BH + 12], [x + BW + 1, BY - 10, 1, BH + 12]]
+    .forEach(([a, c, w, h]) => scr.rect(a, c, w, h, 14));
+  scr.rect(x, BY, BW, BH, COL.glass);
   const med = b.food > 0 ? 8 + b.food * 3 : 6;
-  scr.rect(x + 1, BY + BH - 1 - med, BW - 2, med, b.food > 0 ? 14 : 6);
+  scr.rect(x, BY + BH - med, BW, med, b.food > 0 ? COL.medium : COL.dried);
   const sep = sepiaCount(b), wild = flyCount(b) - sep;
   let k = 0;
   for (const [n, c] of [[Math.ceil(wild / 10), 0], [Math.ceil(sep / 10), 4]])
@@ -49,53 +53,60 @@ function drawBottle(scr, s, b, t, x) {
       const h = hash(b.id * 997 + k);
       const px = x + 3 + (h % (BW - 8)) + Math.round(2 * Math.sin(t / 260 + k));
       const py = BY + 4 + ((h >>> 8) % (BH - 12)) + Math.round(2 * Math.cos(t / 310 + k * 1.7));
-      scr.rect(px, py, 2, 2, c);
+      scr.rect(px, py, 1, 1, c);
     }
   for (let i = 0; i < Math.min(30, Math.ceil(broodCount(b) / 5)); i++)
-    scr.rect(x + 3 + ((i * 7) % (BW - 6)), BY + BH - 3 - (i % 2), 1, 1, 15);
-  scr.text(`B${b.id} ${flyCount(b)}`, x, BY + BH + 12, 15);
-  if (b.reserve) scr.text("sepia kept", x - 2, BY + BH + 21, 14);
-  if (sel) scr.text("v", x + 17, BY - 15, 14);
-  scr.hot(x - 2, BY - 8, BW + 4, BH + 10, () => { view.sel = b.id; view.look = null; },
-    () => { view.look = lookBottle(s, b); view.sel = b.id; });
+    scr.rect(x + 3 + ((i * 7) % (BW - 6)), BY + BH - 3 - (i % 2), 1, 0.5, 15);
+  scr.img(ART.bottle, x, BY - 8);
+  const tag = `B${b.id} ${flyCount(b)}`;
+  scr.box(x, BY + BH + 6, BW, 11, 15, 0);
+  scr.text(tag, x + (BW - tag.length * 6) / 2, BY + BH + 8, 0);
+  if (b.reserve) { scr.box(x - 10, BY + BH + 18, BW + 20, 11, 14, 0); scr.text("sepia kept", x - 5, BY + BH + 20, 0); }
+  if (sel) scr.text("v", x + 17, BY - 19, 14);
+  const pick = () => { view.sel = b.id; goTo(...STAND[b.slot]); };
+  scr.hot(x - 2, BY - 8, BW + 4, BH + 10, () => { pick(); view.look = null; }, () => { view.look = lookBottle(s, b); pick(); });
+}
+
+function drawKeeper(scr, t) {
+  const dt = Math.min(100, t - (view.t || t)), d = view.tx - view.px;
+  view.t = t;
+  view.px += Math.sign(d) * Math.min(Math.abs(d), dt * 0.06);
+  const walking = view.px !== view.tx;
+  view.face = walking ? Math.sign(d) : view.tf;
+  scr.img(ART.keeper[view.face][walking ? 1 + (Math.floor(t / 180) % 2) : 0], view.px - 12, 116);
+  scr.hot(view.px - 8, 116, 16, 80, null, () => (view.look = "You. Lab coat, ponytail, 10k personal best. The flies are unimpressed."));
 }
 
 function drawRoom(scr, s, t) {
-  scr.rect(0, 12, 320, 148, 3);
-  scr.rect(0, 128, 320, 32, 6);
-  scr.rect(0, 128, 320, 2, 0);
-  scr.rect(76, 40, 4, 92, 8); scr.rect(220, 40, 4, 92, 8); // rack
-  scr.rect(70, 120, 160, 6, 6);
-  scr.rect(76, 40, 148, 4, 8);
-  scr.hot(70, 36, 160, 96, null, () => (view.look = "A rack with two bottle slots. Facilities promised four. Facilities promise a lot."));
+  scr.img(ART.room, 0, 12);
+  scr.hot(88, 32, 144, 124, null, () => (view.look = "A rack with two bottle slots. Facilities promised four. Facilities promise a lot."));
   for (let i = 0; i < SLOTS; i++) {
     const b = s.bottles.find((x) => x.slot === i);
     if (b) drawBottle(scr, s, b, t, SLOT_X[i]);
     else {
-      scr.box(SLOT_X[i], BY, BW, BH, 3, 8);
-      scr.text("empty", SLOT_X[i] + 7, BY + 30, 8);
+      for (let k = 0; k < BH; k += 4) { scr.rect(SLOT_X[i], BY + k, 1, 2, 8); scr.rect(SLOT_X[i] + BW - 1, BY + k, 1, 2, 8); }
+      for (let k = 0; k < BW; k += 4) { scr.rect(SLOT_X[i] + k, BY, 2, 1, 8); scr.rect(SLOT_X[i] + k, BY + BH - 1, 2, 1, 8); }
+      scr.text("empty", SLOT_X[i] + 5, BY + 30, 8);
       scr.hot(SLOT_X[i], BY, BW, BH, () => (view.look = `Empty slot. Split a bottle to fill it ($${BOTTLE_COST}).`),
         () => (view.look = "An empty slot. Cheaper than flies, less fun."));
     }
   }
   const g = GOALS[Math.min(s.goal.i, GOALS.length - 1)]; // goal board on the wall
-  scr.box(6, 20, 62, 54, 6, 0);
-  scr.text("GOALS", 10, 24, 14);
-  scr.text(g.id, 10, 35, 15);
-  scr.text(g.sepia ? "sepia" : "flies", 10, 44, 15);
-  scr.text(`${s.goal.got}/${g.count}`, 10, 53, 15);
-  scr.text(`due ${s.goal.start + g.window}`, 10, 62, 11);
-  scr.hot(6, 20, 62, 54, () => (view.win = "goals"), () => (view.look = "The goal board. The Funder updates it from home, in pen."));
-  scr.rect(8, 106, 56, 5, 6); scr.rect(10, 111, 4, 22, 6); scr.rect(58, 111, 4, 22, 6); // desk + laptop
-  scr.box(18, 90, 26, 16, 8, 0); scr.rect(20, 92, 22, 11, 11);
-  scr.hot(6, 88, 60, 46, () => (view.win = "goals"), () => (view.look = "Your desk. Laptop, stapler, a poster: FLY LIKE A FLY."));
-  scr.box(270, 52, 32, 76, 6, 0); scr.rect(294, 92, 3, 3, 14); // door
-  scr.hot(270, 52, 32, 76, () => (view.look = "The door is for the next demonstrator."), () => (view.look = "Door to the Lab. Locked. Budget."));
+  scr.text("GOALS", 12, 26, 4);
+  scr.text(g.id, 12, 36, 0);
+  scr.text(g.sepia ? "sepia" : "flies", 12, 45, 0);
+  scr.text(`${s.goal.got}/${g.count}`, 12, 54, 1);
+  scr.text(`due ${s.goal.start + g.window}`, 12, 63, 4);
+  const desk = () => { view.win = "goals"; goTo(80, -1); };
+  scr.hot(6, 20, 62, 54, desk, () => (view.look = "The goal board. The Funder updates it from home, in pen."));
+  scr.hot(6, 94, 66, 56, desk, () => (view.look = "Your desk. Laptop, stapler, a poster: FLY LIKE A FLY."));
+  scr.hot(266, 50, 42, 101, () => { view.look = "The door is for the next demonstrator."; goTo(256, 1); }, () => (view.look = "Door to the Lab. Locked. Budget."));
   if (blocked(s)) {
-    scr.rect(86, 100, 30, 12, 13);
-    scr.text("zzz", 92, 102, 0);
-    scr.hot(86, 100, 30, 12, null, () => (view.look = "The Lazy Co-Worker. Asleep on the rack. Coffee ($10) works."));
+    scr.img(ART.coworker, 136, 152);
+    scr.text("zZz".slice(0, 1 + (Math.floor(t / 500) % 3)), 176, 140, 0);
+    scr.hot(136, 152, 48, 44, null, () => (view.look = "The Lazy Co-Worker. Asleep on the rack. Coffee ($10) works."));
   }
+  drawKeeper(scr, t);
 }
 
 function drawStatus(scr, s, game) {
@@ -111,13 +122,13 @@ function drawStatus(scr, s, game) {
 }
 
 function drawMessage(scr, s, game) {
-  scr.box(0, 160, 320, 40, 0, 7);
+  scr.box(0, 200, 320, 40, 0, 7);
   const b = s.bottles.find((x) => x.id === view.sel);
-  if (view.look) scr.para(view.look, 4, 163, 52, 14);
-  else [...(b ? describe(s, b) : []), s.log[s.log.length - 1]].forEach((l, i) => scr.text(l.slice(0, 52), 4, 163 + i * 9, i === 2 ? 11 : 15));
+  if (view.look) scr.para(view.look, 4, 203, 52, 14);
+  else [...(b ? describe(s, b) : []), s.log[s.log.length - 1]].forEach((l, i) => scr.text(l.slice(0, 52), 4, 203 + i * 9, i === 2 ? 11 : 15));
   if (s.over) return;
   let x = 4;
-  const by = 187, say = (m) => () => (view.look = m);
+  const by = 227, say = (m) => () => (view.look = m);
   if (b) {
     x += scr.button(`Feed $${MEDIUM_COST}`, x, by, () => game.act({ type: "feed", id: b.id }), say(`Refill medium: $${MEDIUM_COST}, lasts 10 days. An empty bottle loses 10% of its flies per day.`)) + 3;
     x += scr.button(`Split $${BOTTLE_COST}`, x, by, () => game.act({ type: "split", id: b.id }), say("Moves half of the flies and eggs into a new bottle in a free slot.")) + 3;
