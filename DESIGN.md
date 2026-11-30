@@ -14,7 +14,7 @@ Species are unlocked by level. A missed goal costs funds and trust; a second mis
 
 ## Genre and references
 
-A management sim in the structure of Theme Hospital (1997): a level is a facility with an objective list, staff to hire, rooms to equip, random emergencies, funder e-mails, memos and visiting inspectors. Presentation is 90s point and click on fixed 320x200 backdrops (see Rooms and presentation).
+A management sim in the structure of Theme Hospital (1997): a level is a facility with an objective list, staff to hire, rooms to equip, random emergencies, funder e-mails, memos and visiting inspectors. Presentation is late 90s point and click on fixed backdrops (see Rooms and presentation).
 
 | Theme Hospital | Colony Manager |
 |---|---|
@@ -27,7 +27,7 @@ A management sim in the structure of Theme Hospital (1997): a level is a facilit
 | PA announcer | memos from funder: deadlines, inspections and e-mais with absurd notices |
 | Cash | Funds |
 
-90s constraints we keep: fixed resolution, fixed 16-colour palette, two-button cursor, message boxes, manual save slots (no autosave), a printed-manual feel (the Welfare Handbook and the Geneticist's Handbook are in-game objects), no tutorial pop-ups beyond the funder memos.
+90s constraints we keep: fixed resolution, fixed 256-colour palette, two-button cursor, message boxes, manual save slots (no autosave), a printed-manual feel (the Welfare Handbook and the Geneticist's Handbook are in-game objects), no tutorial pop-ups beyond the funder memos.
 
 ## Characters
 
@@ -294,14 +294,15 @@ Every item is available in every level in v1, with two exceptions: hiring keeper
 ## Rooms and presentation
 
 - Rooms in a row, connected by door arrows: Office, Lab, Animal room 1, and any bought animal rooms after it. L1 starts with all three base rooms.
-  - Office: goal board, desktop PC (mail), catalog and market terminal, Welfare Handbook, Geneticist's Handbook, hiring.
-  - Lab: experiment bench, Mad Scientist's desk (hand-overs and surplus), gene test machine (from L2).
-  - Animal room: up to 6 racks; feeding, cleaning, petting, moving subjects.
+- Office: goal board, desktop PC (mail), catalog and market terminal, Welfare Handbook, Geneticist's Handbook, hiring.
+- Lab: experiment bench, Mad Scientist's desk (hand-overs and surplus), gene test machine (from L2).
+- Animal room: up to 6 racks; feeding, cleaning, petting, moving subjects.
 - Walking avatar (Sierra Adventures style). The avatar needs to walk to the correct location to use resources like the PC. Clicking a door lets the avatar walk to it, when it has reached the door, the room changes. "Blocked" means the object is unusable, avatar still can walk around.
-- Screen: 320x200, fixed 16-colour palette, 8x8 bitmap font. Top 12 px status bar (day, funds, trust, speed buttons, mail icon). Middle 148 px is the room backdrop with clickable hotspots. Bottom 40 px is the message box for look-at text and context buttons.
+- Screen: 640 x 480, fixed 256-colour palette, bitmap font. Top status bar (day, funds, trust, speed buttons, mail icon). Middle is the room backdrop with clickable hotspots. Bottom is the message box for look-at text and context buttons.
 - Left click = Do (select, use, confirm). Right click = Look (description, joke, or the exact percentage behind a chance).
-- Windows (Punnett grid, cohort card, experiment sheet, mail, goal board) are drawn inside the 320x200 canvas, not as DOM. The two-locus Punnett grid (16 cells) is the layout to prototype first.
-- Art: one backdrop per room, small sprites (staff 16x24, mouse and rat 12x8, bottles), flies as moving specks (1 speck = about 10 flies). 2-4 animation frames at most.
+- Technology matches Sierra's Creative Interpreter (SCI2, VGA)
+- Windows (Punnett grid, cohort card, experiment sheet, mail, goal board) are drawn inside the canvas, not as DOM. The two-locus Punnett grid (16 cells) is the layout to prototype first.
+- Art: one backdrop per room, small sprites (staff, mouse and rat, bottles), flies as moving specks (1 speck = about 10 flies). 2-4 animation frames at most.
 - Audio is out of scope for v1.
 
 ## Levels
