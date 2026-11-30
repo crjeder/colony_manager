@@ -61,6 +61,7 @@ export function createScreen(canvas) {
     box(x, y, w, h, fill, line) { s.rect(x, y, w, h, line); s.rect(x + 1, y + 1, w - 2, h - 2, fill); },
     // native-resolution bitmap at logical position
     img(c, x, y) { ctx.drawImage(c, Math.round(x * K) / K, Math.round(y * K) / K, c.width / K, c.height / K); },
+    imgS(c, x, y, w, h) { ctx.drawImage(c, x, y, w, h); },
     text(str, x, y, c = 15) {
       for (let i = 0; i < str.length; i++) if (str[i] !== " ") ctx.drawImage(glyph(str[i], c), x + i * CW, y, CW, CH);
     },
