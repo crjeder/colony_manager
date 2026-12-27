@@ -1,17 +1,20 @@
 import {
   lvl, sp, curGoal, tier, overdueWindow, rulesOf, blocked, box, rackOf, inBox, weaned, mature, adults, overfull, keeperOf, keeperWorks,
   label, flyCount, broodCount, sepiaCount, eligibleCount, flyPreview, cagePreview, geneText, knownG, expPlan, ruleCheck, lineStock,
-  freeSlots, occupied,
+  freeSlots, closing,
 } from "./sim.js";
 import { LOCI, PRICE, GENETICS_PAGES, RACKS_PER_ROOM, MAX_ROOMS } from "./data.js";
 import { ART, COL } from "./art.js";
+import { wrap } from "./screen.js";
 
-// room: 0 Office, 1 Lab, 2+k Animal room k. px/tx: avatar x and walk target (feet on y 196); then: run on arrival.
-export const view = { room: 2, rack: [0, 0, 0], sel: null, slot: null, win: null, tab: null, page: 0, look: null, moving: null,
-  picked: new Set(), pf: 0, mailSel: null, px: 150, tx: 150, tf: 1, face: 1, t: 0, then: null, level: -1, seenClear: false };
-export const resetView = (s) => Object.assign(view, { room: s.level <= 1 ? 2 : 0, rack: [0, 0, 0], sel: null, slot: null, win: null, look: null,
-  moving: null, picked: new Set(), page: 0, px: 150, tx: 150, then: null, level: s.level, seenClear: false });
-const walk = (x, f, then) => { view.tx = x; view.tf = f; view.then = then || null; };
+// room: 0 Office, 1 Lab, 2+k Animal room k. px,py/tx,ty: where the avatar's feet are and go; then: run on arrival.
+// seen: newest memo already shown as a dialog. dlg: the one on screen (main.js stops the clock meanwhile).
+export const view = { title: true, dlg: null, seen: 0, note: "", npc: null, visitKey: null, tab: null, t: 0, level: -1 };
+export const resetView = (s) => Object.assign(view, { room: s.level <= 1 ? 2 : 0, rack: [0, 0, 0], sel: null, slot: null, win: null, look: null, pf: 0, mailSel: null,
+  moving: null, picked: new Set(), page: 0, px: s.level ? 82 : 268, tx: s.level ? 82 : 268, py: 192, ty: 192, tf: s.level ? 1 : -1, face: 1, back: false, then: null, level: s.level, seenClear: false,
+  title: false, npc: null, seen: s.day ? Math.max(0, ...s.memos.map((m) => m.id)) : 0 });
+// Things on the wall are used from behind (back = true); f 0 keeps the walking direction.
+const walk = (x, f, then, y = 166, back = true) => Object.assign(view, { tx: x, ty: y, tf: f, then: then || null, back });
 const open = (win, tab = null) => { view.win = win; view.tab = tab; view.page = 0; view.look = null; };
 const look = (m) => () => (view.look = m);
 
@@ -45,15 +48,71 @@ function lookAnimal(s, a) {
 }
 const phenoLong = (s, a) => { const t = sp(s).loci.filter((l) => a.g[l] === 2).map((l) => LOCI[l].rec); return t.length ? t.join(", ") : "wild type"; };
 
+// ---------- moving things ----------
+// Sprites are 64x168 native with the feet at y 164: (x, y) is where the feet stand.
+const figure = (scr, img, x, y) => scr.img(img, x - 16, y - 82);
+const gait = (t) => 1 + (Math.floor(t / 130) % 4);
+
+function drawAvatar(scr, t) {
+  const dt = Math.min(100, t - (view.t || t)), dx = view.tx - view.px, dy = view.ty - view.py, d = Math.hypot(dx, dy);
+  view.t = t;
+  if (d) {
+    const k = Math.min(1, (dt * 0.1) / d);
+    view.px += dx * k; view.py += dy * k;
+    if (Math.abs(dx) > 1) view.face = Math.sign(dx);
+    if (k === 1) { view.px = view.tx; view.py = view.ty; }
+  } else {
+    view.face = view.tf || view.face;
+    if (view.then) { const f = view.then; view.then = null; f(); }
+  }
+  const walking = view.px !== view.tx || view.py !== view.ty;
+  figure(scr, !walking && view.back ? ART.back : ART.folk.player[view.face][walking ? gait(t) : 0], view.px, view.py);
+  scr.hot(view.px - 8, view.py - 78, 16, 78, null, look("You. Lab coat, ponytail, 10k personal best. The animals are unimpressed."));
+}
+
+// The hired keeper does rounds between the desk and the door side of the rack.
+function drawKeeper(scr, s, k, t) {
+  const kp = keeperOf(s, k);
+  if (!kp || s.day < kp.sickUntil) return;
+  const A = 74, B = 250, go = (B - A) / 0.055, stay = 9000, c = (t + k * 5000) % (2 * (go + stay)), y = 164;
+  let x, f, w = true;
+  if (!keeperWorks(s, kp)) [x, f, w] = [40, 1, false]; // paperwork at the desk
+  else if (c < stay) [x, f, w] = [B, -1, false];
+  else if (c < stay + go) [x, f] = [B - (c - stay) * 0.055, -1];
+  else if (c < 2 * stay + go) [x, f, w] = [A, 1, false];
+  else [x, f] = [A + (c - 2 * stay - go) * 0.055, 1];
+  figure(scr, ART.folk.keeper[f][w ? gait(t) : 0], x, y);
+  scr.hot(x - 7, y - 78, 14, 78, null, look(keeperWorks(s, kp) ? "Your keeper. Feeds, waters and cleans every cage in this room, and hums." : "Your keeper, filling in forms. Nobody is feeding anything."));
+}
+
+// Courier and Inspector walk in from the door, do their thing, and leave.
+function drawVisitor(scr, s, t) {
+  const v = s.visit, key = v && `${s.level}:${v.who}:${v.day}`;
+  if (key && key !== view.visitKey && s.day - v.day <= 1) { view.visitKey = key; view.npc = { who: v.who, t0: t, to: v.who === "inspector" ? 120 : 238, stay: v.who === "inspector" ? 3500 : 1500 }; }
+  const n = view.npc;
+  if (!n) return;
+  const e = t - n.t0, go = (284 - n.to) / 0.055, y = 176;
+  if (e > 2 * go + n.stay) { view.npc = null; return; }
+  const inn = e < go, out = e > go + n.stay;
+  const x = inn ? 284 - e * 0.055 : out ? n.to + (e - go - n.stay) * 0.055 : n.to;
+  figure(scr, ART.folk[n.who][out ? 1 : -1][inn || out ? gait(t) : 0], x, y);
+  scr.hot(x - 8, y - 78, 16, 78, null, look(n.who === "courier" ? "The Courier. Takes what is eligible and shrugs. That is his one joke." : "The Inspector. The hat stays on. The red pen is already out."));
+}
+
 // ---------- animal room ----------
 const STAND = [[84, 1], [236, -1]];
 function layout(s) {
   const S = sp(s);
   if (S.cohort) return { cols: 4, rows: 1, w: 30, h: 51, gap: 4, x0: 94, y0: [58] };
-  return S.key === "mouse" ? { cols: 4, rows: 2, w: 31, h: 36, gap: 3, x0: 93, y0: [40, 82] } : { cols: 3, rows: 2, w: 42, h: 36, gap: 4, x0: 93, y0: [40, 82] };
+  return S.key === "mouse" ? { cols: 4, rows: 2, w: 31, h: 36, gap: 2.5, x0: 95, y0: [40, 82] } : { cols: 3, rows: 2, w: 42, h: 36, gap: 2.5, x0: 95, y0: [40, 82] };
 }
 const slotXY = (L, k) => [L.x0 + (k % L.cols) * (L.w + L.gap), L.y0[Math.floor(k / L.cols)]];
-
+function brackets(scr, x, y, w, h, c) {
+  for (const [q, o] of [[0, 0.5], [c, 0]]) for (const [cx, sx] of [[x, 1], [x + w, -1]]) for (const [cy, sy] of [[y, 1], [y + h, -1]]) {
+    scr.rect(Math.min(cx, cx + sx * 6) + o, cy - (sy < 0 ? 1 : 0) + o, 6, 1, q);
+    scr.rect(cx - (sx < 0 ? 1 : 0) + o, Math.min(cy, cy + sy * 6) + o, 1, 6, q);
+  }
+}
 function describe(s, b) {
   if (sp(s).cohort) {
     const n = flyCount(b), sep = sepiaCount(b), p = flyPreview(s, b), brood = broodCount(b);
@@ -74,68 +133,81 @@ function describe(s, b) {
 }
 
 function drawBottle(scr, s, b, t, x, y, L) {
-  const sel = view.sel === b.id, w = L.w, h = L.h;
-  if (sel) scr.box(x - 2, y - 8, w + 4, h + 10, 0, 14), scr.rect(x - 1, y - 7, w + 2, h + 8, COL.glass);
-  scr.rect(x, y, w, h, COL.glass);
-  const med = b.food > 0 ? 6 + b.food * 2 : 4;
-  scr.rect(x, y + h - med, w, med, b.food > 0 ? COL.medium : COL.dried);
+  const w = L.w, h = L.h, B = ART.bottle;
+  scr.img(B.back, x, y - 6);
+  const mh = b.food > 0 ? 14 + b.food * 4 : 10, top = y + h - 1 - mh / 2;
+  scr.img(b.food > 0 ? B.fresh : B.dry, x + 1, top, mh);
+  scr.rect(x + 1, top, w - 2, 0.5, b.food > 0 ? 15 : 6);
+  for (let i = 0; i < Math.min(24, Math.ceil(broodCount(b) / 5)); i++) scr.rect(x + 3 + ((i * 7) % (w - 6)), top + 1 + ((i * 5) % 7) / 2, 1, 1.5, COL.pupa);
   const sep = sepiaCount(b), wild = flyCount(b) - sep;
   let k = 0;
-  for (const [n, c] of [[Math.ceil(wild / 10), 0], [Math.ceil(sep / 10), 4]])
-    for (let i = 0; i < n; i++, k++) {
-      const hh = hash(b.id * 997 + k);
-      scr.rect(x + 2 + (hh % (w - 5)) + Math.round(2 * Math.sin(t / 260 + k)), y + 3 + ((hh >>> 8) % (h - 10)) + Math.round(2 * Math.cos(t / 310 + k * 1.7)), 1, 1, c);
+  for (const [n, body, wing] of [[Math.ceil(wild / 4), COL.fly, COL.wing], [Math.ceil(sep / 4), COL.sepia, COL.sepiaWing]])
+    for (let i = 0; i < n; i++, k++) { // most sit on the glass, every fourth one flies
+      const hh = hash(b.id * 997 + k), r = k % 4 ? 0.6 : 4, v = k % 4 ? 900 : 260;
+      const fx = Math.round((x + 6 + (hh % (w - 13)) + r * Math.sin(t / v + k)) * 2) / 2, fy = Math.round((y + 13 + ((hh >>> 8) % (h - 21)) + r * Math.cos(t / (v * 1.2) + k * 1.7)) * 2) / 2;
+      scr.rect(fx, fy, 1.5, 1, body); scr.rect(fx, fy - 0.5, 1, 0.5, wing);
     }
-  for (let i = 0; i < Math.min(24, Math.ceil(broodCount(b) / 5)); i++) scr.rect(x + 2 + ((i * 7) % (w - 4)), y + h - 3 - (i % 2), 1, 0.5, 15);
-  scr.imgS(ART.bottle, x, y - 6, w, h + 6);
+  scr.img(B.front, x, y - 6);
+  if (view.sel === b.id) brackets(scr, x - 2, y - 8, w + 4, h + 11, 14);
   const tag = String(flyCount(b));
-  scr.box(x, y + h + 3, w, 10, 15, 0);
-  scr.text(tag, x + (w - tag.length * 6) / 2, y + h + 4, 0);
-  if (b.reserve) scr.text("kept", x + 3, y + h + 14, 14);
+  scr.panel(x + 2, y + h + 2, w - 4, 11, COL.paper);
+  scr.text(tag, x + (w - tag.length * 6) / 2 + 0.5, y + h + 4, COL.ink);
+  if (b.reserve) scr.shadowText("KEPT", x + 3, y + h + 15, 14);
 }
 
-function drawCage(scr, s, b, t, x, y, L) {
-  const w = L.w, h = L.h, S = sp(s), sel = view.sel === b.id;
-  scr.rect(x, y, w, h, COL.tubEdge);
-  scr.rect(x + 1, y + 3, w - 2, h - 4, COL.tub);
-  scr.rect(x + 1, y, w - 2, 3, b.food > 0 ? COL.hopperOk : COL.hopperEmpty);
-  const dirt = b.clean < 30 ? COL.dirty : COL.bedding;
-  scr.rect(x + 1, y + h - 7, w - 2, 6, dirt);
-  if (b.clean < 60) for (let i = 0; i < 6; i++) scr.rect(x + 2 + ((i * 11) % (w - 4)), y + h - 6 + (i % 3), 1, 1, COL.dirty);
-  if (rackOf(s, b).wetUntil > s.day) for (let i = 0; i < 4; i++) scr.rect(x + 1, y + 8 + i * 6, w - 2, 1, COL.water);
-  if (b.enrich) { scr.rect(x + w - 8, y + h - 12, 6, 5, COL.house); scr.rect(x + w - 6, y + h - 10, 2, 3, 0); }
-  if (b.sick) { scr.rect(x + w - 6, y + 5, 4, 1, 10); scr.rect(x + w - 5, y + 4, 1, 3, 10); }
-  const an = inBox(s, b.id), big = S.key === "rat";
-  an.slice(0, 18).forEach((a, i) => {
-    const hh = hash(a.id), pup = !weaned(s, a), bw = pup ? 2 : big ? 6 : 4, bh = pup ? 2 : 3;
-    const wob = a.g.K === 2 ? Math.round(Math.sin(t / 120 + i)) : 0;
-    const ax = x + 2 + (hh % Math.max(1, w - bw - 4)) + Math.round(1.5 * Math.sin(t / 700 + i * 2.1));
-    const ay = y + h - 7 - bh - ((hh >>> 9) % 10) + wob;
-    const body = S.key === "mouse" ? (a.g.C === 2 ? COL.albino : COL.agouti) : a.g.H === 2 ? COL.albino : COL.ratSelf;
-    scr.rect(ax, ay, bw, bh, body);
-    const head = (hh >> 3) & 1 ? ax + bw - 1 : ax;
-    if (S.key === "rat" && a.g.H === 2 && !pup) scr.rect((hh >> 3) & 1 ? ax + bw - 2 : ax, ay, 2, bh, COL.hoodBlack);
-    if (!pup && (S.key === "mouse" ? a.g.C === 2 : false)) scr.rect(head, ay, 1, 1, COL.pink);
-  });
-  if (an.length > 18) scr.text("+", x + w - 7, y + 4, 0);
-  const n = `${adults(s, b.id)}/${S.cap}`;
-  scr.text(n, x + 2, y + 4, overfull(s, b) ? 12 : 0);
-  if (sel) { scr.rect(x - 1, y - 1, w + 2, 1, 14); scr.rect(x - 1, y + h, w + 2, 1, 14); scr.rect(x - 1, y, 1, h, 14); scr.rect(x + w, y, 1, h, 14); }
+// Where an animal is: it trots to a new spot, then sits for a while. Returns [offset 0..range, direction, moving].
+function wander(id, t, range) {
+  const P = 2600 + (hash(id) % 3400), n = t / P + (hash(id + 7) % 100), k = Math.floor(n), q = Math.min(1, (n - k) / 0.35);
+  const a = hash(id * 31 + k) % (range + 1), b = hash(id * 31 + k + 1) % (range + 1);
+  return [a + (b - a) * q, b >= a ? 1 : -1, q < 1 && a !== b];
 }
+function drawCage(scr, s, b, t, x, y, L) {
+  const w = L.w, S = sp(s), C = ART.cage[S.key], h = L.h;
+  scr.img(b.clean < 30 ? C.dirty : C.clean, x, y);
+  if (b.enrich) scr.img(ART.house, x + w - 15, y + h - 17);
+  if (rackOf(s, b).wetUntil > s.day) { scr.rect(x + 1, y + h - 9, w - 2, 7.5, COL.water); scr.rect(x + 1, y + h - 9, w - 2, 0.5, COL.wash); }
+  const an = inBox(s, b.id), aw = S.key === "rat" ? 18 : 12.5, ah = S.key === "rat" ? 9.5 : 7.5;
+  an.slice(0, 24).map((a) => {
+    const pup = !weaned(s, a), hh = hash(a.id), pale = S.key === "mouse" ? a.g.C === 2 : a.g.H === 2;
+    const set = pup ? ART.beast.pup[pale ? "pale" : "dark"] : S.key === "mouse" ? ART.beast.mouse[pale ? "albino" : "agouti"] : ART.beast.rat[pale ? "hooded" : "self"];
+    const [o, dir, mv] = pup ? [hh % Math.floor(w * 0.55), hh & 1 ? 1 : -1, false] : wander(a.id, t, Math.floor(w - aw - 3));
+    const wob = a.g.K === 2 ? Math.round(2 * Math.sin(t / 150 + a.id)) / 2 : 0;
+    return { img: set[dir][mv ? Math.floor(t / 110) % 2 : 0], x: x + 1.5 + o + wob, y: y + h - 2 - (pup ? 4 : ah) - ((hh >>> 9) % (pup ? 4 : 8)) };
+  }).sort((p, q) => p.y + p.img.height / 2 - q.y - q.img.height / 2).forEach((p) => scr.img(p.img, p.x, p.y));
+  scr.img(b.food > 0 ? C.full : C.empty, x, y);
+  const n = `${adults(s, b.id)}/${S.cap}`, over = overfull(s, b);
+  scr.rect(x + 2, y + 6.5, 20, 9.5, 0); scr.rect(x + 2.5, y + 7, 19, 8.5, over ? 4 : COL.paper);
+  scr.text(n, x + 3.5, y + 7.5, over ? 15 : COL.ink);
+  if (b.sick) { scr.rect(x + 23, y + 7, 7, 7, 15); scr.rect(x + 25.5, y + 8, 2, 5, 4); scr.rect(x + 24, y + 9.5, 5, 2, 4); }
+  if (b.isolate > s.day) { for (let i = 0; i < w - 2; i += 4) scr.rect(x + 1 + i, y + 18, 2, 2, 0); for (let i = 2; i < w - 2; i += 4) scr.rect(x + 1 + i, y + 18, 2, 2, 14); }
+  if (view.sel === b.id) brackets(scr, x - 1, y - 1, w + 2, h + 2, 14);
+}
+
+// The current goal on the pinned paper; the same board hangs in the Office and in every animal room.
+function drawGoals(scr, s, game, joke) {
+  const g = curGoal(s);
+  scr.text("GOALS", 14, 29, 4);
+  if (g) { scr.text(g.id, 14, 39, COL.ink); scr.text(`${s.goal.got}/${g.count}`, 12, 49, 9); scr.text(`by ${s.goal.start + g.window}`, 14, 59, s.day > s.goal.start + g.window ? 4 : COL.ink); }
+  else scr.text(s.cleared !== null ? "DONE" : "none", 14, 39, 2);
+  scr.hot(6, 20, 64, 56, () => walk(40, -1, () => { open("goals"); game.act({ type: "tut", key: "goals" }); }), look(joke));
+}
+const floor = (scr) => scr.hot(0, 152, 320, 48, (x, y) => walk(Math.max(10, Math.min(310, x)), 0, null, Math.max(164, Math.min(197, y)), false), null, true);
 
 function drawAnimalRoom(scr, s, t, game) {
   const k = view.room - 2, S = sp(s), L = layout(s);
-  scr.img(ART.room, 0, 12);
+  scr.img(ART.room[S.cohort ? "fly" : "mammal"], 0, 12);
+  floor(scr);
+  drawGoals(scr, s, game, "A copy of the goal board. The original is in the Office.");
   const racks = s.racks.filter((r) => r.room === k);
   view.rack[k] = Math.min(view.rack[k], Math.max(0, racks.length - 1));
   const rack = racks[view.rack[k]];
-  scr.hot(88, 32, 144, 124, null, look(`A rack with ${S.perRack} ${S.boxName} slots. Facilities promised more. Facilities promise a lot.`));
-  if (k > 0) { scr.box(276, 82, 26, 10, 15, 0); scr.text(`R${k}`, 283, 83, 0); }
+  scr.hot(91, 30, 138, 126, null, look(`A rack with ${S.perRack} ${S.boxName} slots. Facilities promised more. Facilities promise a lot.`));
+  const sign = k === 0 ? "LAB" : `ROOM ${k}`;
+  scr.small(sign, 287.5 - sign.length * 1.5, 91, COL.ink);
   // rack tabs
-  let tx = 92;
-  racks.forEach((r, i) => { tx += scr.button(`R${i + 1}`, tx, 13, () => { view.rack[k] = i; view.sel = null; view.slot = null; }, look(`Rack ${i + 1} of Animal room ${k + 1}.`), i === view.rack[k]) + 2; });
+  let tx = 94;
+  racks.forEach((r, i) => { tx += scr.button(`R${i + 1}`, tx, 13, () => { view.rack[k] = i; view.sel = null; view.slot = null; }, look(`Rack ${i + 1} of Animal room ${k + 1}.`), i === view.rack[k]) + 1; });
   if (racks.length < RACKS_PER_ROOM) scr.button("+", tx, 13, () => game.act({ type: "buyRack", room: k }), look(`Buy another rack for this room: $${S.rack}, ${S.perRack} slots.`));
-  if (S.rows > 1 || L.rows > 1) scr.rect(90, 79, 140, 2, 7);
   if (rack) for (let slot = 0; slot < S.perRack; slot++) {
     const [x, y] = slotXY(L, slot), b = s.boxes.find((q) => q.rack === rack.id && q.slot === slot);
     const stand = STAND[(slot % L.cols) < L.cols / 2 ? 0 : 1];
@@ -143,35 +215,34 @@ function drawAnimalRoom(scr, s, t, game) {
       (S.cohort ? drawBottle : drawCage)(scr, s, b, t, x, y, L);
       const pick = () => {
         if (view.moving) { game.act({ type: "move", ids: view.moving, to: b.id }); view.moving = null; view.sel = b.id; return; }
-        view.sel = b.id; view.slot = null; view.look = null; walk(...stand);
+        view.sel = b.id; view.slot = null; view.look = null; walk(...stand, null, 168, false);
       };
       const dbl = () => { const again = view.lastClick === b.id && t - view.clickT < 400; pick(); if (!S.cohort && again) openCage(b.id); view.lastClick = b.id; view.clickT = t; };
-      scr.hot(x - 2, y - 6, L.w + 4, L.h + 8, dbl, () => { view.sel = b.id; view.look = lookBox(s, b); if (s.level === 0) game.act({ type: "tut", key: "look" }); });
-      if (blocked(s, rack.id)) scr.rect(x, y - 2, L.w, 1, 12);
+      scr.hot(x - 1, y - 6, L.w + 2, L.h + 8, dbl, () => { view.sel = b.id; view.look = lookBox(s, b); if (s.level === 0) game.act({ type: "tut", key: "look" }); });
     } else {
-      for (let q = 0; q < L.h; q += 4) { scr.rect(x, y + q, 1, 2, 8); scr.rect(x + L.w - 1, y + q, 1, 2, 8); }
-      for (let q = 0; q < L.w; q += 4) { scr.rect(x + q, y, 2, 1, 8); scr.rect(x + q, y + L.h - 1, 2, 1, 8); }
-      scr.text("+", x + L.w / 2 - 3, y + L.h / 2 - 4, 8);
+      const on = view.slot?.rack === rack.id && view.slot.slot === slot;
+      brackets(scr, x + 2, y + 2, L.w - 4, L.h - 4, on ? 14 : 8);
+      scr.shadowText("+", x + L.w / 2 - 2.5, y + L.h / 2 - 4, on ? 14 : 7);
       scr.hot(x, y, L.w, L.h, () => { view.sel = null; view.slot = { rack: rack.id, slot }; view.look = null; },
         look(`An empty slot. A new ${S.boxName} costs $${S.box}.`));
     }
   }
-  if (blocked(s) && rack && s.block.rack === rack.id) {
-    scr.img(ART.coworker, 136, 152);
-    scr.text("zZz".slice(0, 1 + (Math.floor(t / 500) % 3)), 176, 140, 0);
-    scr.hot(136, 152, 48, 44, null, look(`The Lazy Co-Worker. Asleep on the rack. Coffee ($${PRICE.coffee}) works.`));
-  }
-  scr.hot(6, 20, 62, 54, () => walk(50, -1, () => { open("goals"); game.act({ type: "tut", key: "goals" }); }), look("A copy of the goal board. The original is in the Office."));
-  scr.hot(6, 94, 66, 56, null, look(S.cohort ? "Your desk. Laptop, stapler, a poster: FLY LIKE A FLY." : "The keeper's desk. A mug that says WORLD'S OKAYEST KEEPER."));
+  scr.hot(6, 94, 66, 56, null, look(S.cohort ? "Your desk. Laptop, mug, and one drawer that has never opened." : "The keeper's desk. A mug that says WORLD'S OKAYEST KEEPER."));
+  scr.hot(233, 27, 30, 48, null, look(S.cohort ? "FLY LIKE A FLY. The flies have not commented." : "PAWS FOR THOUGHT. Someone was paid for this."));
+  scr.hot(278, 21, 19, 19, null, look("A clock. One day takes four seconds. It feels longer."));
+  scr.hot(310, 116, 9, 28, null, look("A fire extinguisher. Last inspected by someone called 'Gary', who is a mouse."));
   const toRoom = k === 0 ? 1 : view.room - 1;
-  scr.hot(266, 50, 42, 101, () => walk(262, 1, () => go(toRoom, k === 0 ? 256 : 30, k === 0 ? -1 : 1)), look(k === 0 ? "Door to the Lab." : `Door to Animal room ${k}.`));
-  if (k + 1 < s.rooms) {
-    scr.box(0, 110, 12, 24, 15, 0); scr.text("<", 3, 118, 0);
-    scr.hot(0, 108, 14, 28, () => walk(14, -1, () => go(view.room + 1, 250, -1)), look(`To Animal room ${k + 2}.`));
+  scr.hot(266, 47, 42, 104, () => walk(287, 1, () => go(toRoom, k === 0 ? 287 : 24, k === 0 ? -1 : 1)), look(k === 0 ? "Door to the Lab." : `Door to Animal room ${k}.`));
+  if (k + 1 < s.rooms) scr.button("<", 1, 118, () => walk(14, -1, () => go(view.room + 1, 280, -1)), look(`To Animal room ${k + 2}.`));
+  drawKeeper(scr, s, k, t);
+  if (rack && blocked(s, rack.id)) {
+    scr.img(ART.coworker, 136, 153);
+    scr.shadowText("zZz".slice(0, 1 + (Math.floor(t / 500) % 3)), 178, 146, 15);
+    scr.hot(136, 153, 48, 44, null, look(`The Lazy Co-Worker. Asleep against the rack. Coffee ($${PRICE.coffee}) works.`));
   }
-  const kp = keeperOf(s, k);
-  const ks = s.level <= 1 ? "Keeper: you" : !kp ? "Keeper: none (hire in Office)" : keeperWorks(s, kp) ? "Keeper: on duty" : s.day < kp.sickUntil ? "Keeper: off sick" : "Keeper: doing paperwork";
-  scr.text(ks, 4, 188, kp && !keeperWorks(s, kp) ? 4 : 0);
+  if (k === 0) drawVisitor(scr, s, t);
+  const kp = keeperOf(s, k), note = s.level < 2 ? "" : !kp ? "No keeper: hire in the Office" : s.day < kp.sickUntil ? "Keeper: off sick" : keeperWorks(s, kp) ? "" : "Keeper: doing paperwork";
+  if (note) { scr.panel(2, 186, note.length * 6 + 7, 12, COL.paper); scr.text(note, 6, 189, 4); }
 }
 
 function lookBox(s, b) {
@@ -184,77 +255,92 @@ function lookBox(s, b) {
   return `Cage ${b.id}: ${an.length} animals. Double-click or Open for the cage card. ${b.isolate > s.day ? `Isolated until day ${b.isolate}.` : ""}`;
 }
 
-function go(room, x, f) { view.room = room; view.px = view.tx = x; view.tf = view.face = f; view.slot = null; }
+function go(room, x, f) { Object.assign(view, { room, px: x, tx: x, py: 166, ty: 166, tf: f, face: f, back: false, slot: null }); }
 const openCage = (id) => { view.sel = id; view.picked = new Set(); open("cage"); };
 
 // ---------- office and lab ----------
-function drawOffice(scr, s, game) {
+function drawOffice(scr, s, game, t) {
   scr.img(ART.office, 0, 12);
-  const g = curGoal(s);
-  scr.text("GOALS", 12, 26, 4);
-  if (g) { scr.text(g.id, 12, 36, 0); scr.text(`${s.goal.got}/${g.count}`, 12, 46, 1); scr.text(`due ${s.goal.start + g.window}`, 12, 56, 4); }
-  else scr.text(s.cleared !== null ? "DONE" : "-", 12, 36, 2);
-  scr.hot(6, 20, 64, 56, () => walk(50, -1, () => { open("goals"); game.act({ type: "tut", key: "goals" }); }), look("The goal board. The Funder updates it from home, in pen."));
-  scr.hot(98, 81, 38, 36, () => walk(118, 1, () => open("pc", "mail")), look("The desktop PC. Mail, the animal db, and the save disks."));
-  const open_ = s.memos.filter((m) => !m.done).length;
-  if (open_) scr.text("!", 150, 98, (Math.floor(Date.now() / 400) % 2) ? 12 : 14);
-  scr.hot(143, 104, 24, 14, () => walk(150, 1, () => open("memos")), look("The memo tray. Memos carry everything that matters."));
-  scr.hot(183, 64, 9, 20, () => walk(205, 1, () => { open("welfare"); game.act({ type: "tut", key: "welfare" }); }), look("The Welfare Handbook. Red, like the inspector's pen."));
-  scr.hot(193, 64, 9, 20, () => walk(205, 1, () => { open("genetics"); game.act({ type: "tut", key: "genetics" }); }), look("The Geneticist's Handbook. Blue. One page per level."));
-  scr.hot(178, 36, 50, 114, null, look("A bookshelf. Mostly binders labelled MISC."));
-  scr.hot(231, 68, 31, 82, () => walk(230, 1, () => open("shop", "catalog")), look("The Edward Creek kiosk: catalog, upgrades, building, staff."));
-  scr.hot(98, 32, 56, 30, null, look("BREED BOLDLY. The Funder had it framed."));
-  scr.hot(265, 49, 44, 102, () => walk(262, 1, () => go(1, 30, 1)), look("Door to the Lab."));
+  floor(scr);
+  drawGoals(scr, s, game, "The goal board. The Funder updates it from home, in pen.");
+  const mail = s.mail.some((m) => !m.answered);
+  if (mail && Math.floor(t / 500) % 2) scr.img(ART.icon.mail, 111, 88);
+  scr.hot(98, 78, 40, 40, () => walk(118, 1, () => open("pc", "mail")), look(mail ? "The desktop PC. There is mail. It is not important. It will be, if you ignore it." : "The desktop PC. Mail, the animal db, and the save disks."));
+  if (s.memos.some((m) => !m.done)) scr.shadowText("!", 151, 94 + (Math.floor(t / 300) % 2), 14);
+  scr.hot(141, 102, 27, 16, () => walk(152, 1, () => open("memos")), look("The memo tray. Memos carry everything that matters."));
+  scr.hot(177, 32, 54, 120, null, look("A bookshelf. Mostly binders labelled MISC."));
+  scr.hot(183, 62, 9, 22, () => walk(200, 1, () => { open("welfare"); game.act({ type: "tut", key: "welfare" }); }), look("The Welfare Handbook. Red, like the inspector's pen."));
+  scr.hot(193, 62, 9, 22, () => walk(200, 1, () => { open("genetics"); game.act({ type: "tut", key: "genetics" }); }), look("The Geneticist's Handbook. Blue. One page per level."));
+  scr.hot(232, 65, 30, 88, () => walk(246, 1, () => open("shop", "catalog")), look("The Edward Creek kiosk: catalog, upgrades, building, staff."));
+  scr.hot(96, 30, 59, 34, null, look("BREED BOLDLY. The Funder had it framed."));
+  scr.hot(13, 105, 37, 49, null, look("A filing cabinet. The drawers are labelled MISC and MISC 2."));
+  scr.hot(14, 78, 34, 27, null, look("A plant. The only employee with a window seat, and there is no window."));
+  scr.hot(265, 47, 44, 104, () => walk(287, 1, () => go(1, 34, 1)), look("Door to the Lab."));
 }
 
 function drawLab(scr, s, t) {
+  const f = Math.floor(t / 1600) % 4 === 0 ? 1 : 0;
   scr.img(ART.lab, 0, 12);
-  scr.hot(11, 49, 44, 102, () => walk(30, -1, () => go(0, 256, -1)), look("Door to the Office."));
-  scr.hot(131, 87, 33, 25, () => walk(150, 1, () => open("tests")), look(s.level >= 2 ? "The gene test machine. It hums in a judgemental key." : "The gene test machine. Flies are too small to bother."));
-  scr.hot(65, 87, 66, 63, () => walk(100, 1, () => open("exps")), look("The experiment bench. Flasks of things."));
-  scr.hot(172, 58, 64, 92, () => walk(170, 1, () => open("scientist")), look("The Mad Scientist. Hand-overs, contracts, surplus. Do not touch the mug."));
-  scr.hot(237, 62, 26, 88, () => walk(232, 1, () => open("freezer")), look("The freezer. -80, like the Funder's heart."));
-  scr.hot(75, 29, 60, 35, null, look("A periodic table. Someone has added element 119: Synergium."));
-  scr.hot(265, 49, 44, 102, () => walk(262, 1, () => go(2, 256, -1)), look("Door to the animal rooms."));
-  if (Math.floor(t / 1800) % 5 === 0) scr.text("hehe", 196, 50, 12);
-}
-
-function drawAvatar(scr, t) {
-  const dt = Math.min(100, t - (view.t || t)), d = view.tx - view.px;
-  view.t = t;
-  view.px += Math.sign(d) * Math.min(Math.abs(d), dt * 0.08);
-  const walking = view.px !== view.tx;
-  view.face = walking ? Math.sign(d) : view.tf;
-  if (!walking && view.then) { const f = view.then; view.then = null; f(); }
-  scr.img(ART.keeper[view.face][walking ? 1 + (Math.floor(t / 180) % 2) : 0], view.px - 12, 116);
-  scr.hot(view.px - 8, 116, 16, 80, null, look("You. Lab coat, ponytail, 10k personal best. The animals are unimpressed."));
+  floor(scr);
+  scr.img(ART.scientist[f], 184, 62);
+  scr.img(ART.labDesk, 0, 12);
+  // bubbles in the flasks and the busy light of the gene test machine
+  [[75, 14], [90, 11], [105, 10]].forEach(([x, c], i) => { for (let j = 0; j < 3; j++) { const q = ((t / 900 + j / 3 + i * 0.4) % 1); scr.rect(x - 2 + ((j * 5 + i) % 5), 112 - Math.round(q * 12) / 2, 1, 1, c); } });
+  if (s.animals.some((a) => a.testing > s.day) && Math.floor(t / 250) % 2) scr.rect(155.5, 102.5, 3, 3, 10);
+  if (s.running.length) { scr.panel(66, 137, 66, 12, 1); scr.text(`${s.running[0].id} d${s.running[0].until}`.slice(0, 10), 70, 140, 11); }
+  scr.hot(11, 47, 44, 104, () => walk(34, -1, () => go(0, 287, -1)), look("Door to the Office."));
+  scr.hot(65, 92, 66, 60, () => walk(98, 1, () => open("exps")), look("The experiment bench. Flasks of things."));
+  scr.hot(131, 85, 34, 30, () => walk(148, 1, () => open("tests")), look(s.level >= 2 ? "The gene test machine. It hums in a judgemental key." : "The gene test machine. Flies are too small to bother."));
+  scr.hot(170, 60, 64, 94, () => walk(178, 1, () => open("scientist")), look("The Mad Scientist. Hand-overs, contracts, surplus. Do not touch the mug."));
+  scr.hot(236, 60, 27, 92, () => walk(249, 1, () => open("freezer")), look("The freezer. -80, like the Funder's heart."));
+  scr.hot(73, 31, 62, 34, null, look("A periodic table. Someone has added element 119: Synergium."));
+  scr.hot(139, 42, 46, 24, null, look("Specimen jars. One is labelled LUNCH."));
+  scr.hot(210, 33, 25, 23, null, look("A warning sign. It does not say about what."));
+  scr.hot(265, 47, 44, 104, () => walk(287, 1, () => go(2, 280, -1)), look("Door to the animal rooms."));
+  if (Math.floor(t / 1600) % 12 === 4) scr.shadowText("hehe", 214, 66, 15);
 }
 
 // ---------- status bar and message box ----------
 function drawStatus(scr, s, game) {
-  scr.rect(0, 0, 320, 12, 1);
-  scr.text(`L${s.level} D${s.day} ${money(s.funds)} T${s.trust}`, 3, 2, s.funds < 0 ? 12 : 15);
+  scr.panel(0, 0, 320, 13, 1);
+  scr.text(`L${s.level}`, 4, 3, 7);
+  [["day", s.day, 20, "The day of this level."], ["coin", money(s.funds), 49, `Funds: ${money(s.funds)}. Ten days below zero lose the level.`], ["trust", s.trust, 105, `Trust ${s.trust}: tier T${tier(s.trust)}. Tiers at 25, 50 and 75 unlock experiments.`]].forEach(([k, v, x, l]) => {
+    scr.img(ART.icon[k], x, 2);
+    scr.text(String(v), x + 11, 3, k === "coin" && s.funds < 0 ? 12 : 15);
+    scr.hot(x, 0, 28, 13, null, look(l));
+  });
   [[0, "||"], [1, "1"], [2, "2"], [4, "4"]].forEach(([v, lab], i) =>
-    scr.button(lab, 150 + i * 22, 1, () => { game.setSpeed(v); game.act({ type: "tut", key: v ? "fast" : "pause" }); },
+    scr.button(lab, 142 + i * 14 + (i ? 6 : 0), 1, () => { game.setSpeed(v); game.act({ type: "tut", key: v ? "fast" : "pause" }); },
       look(v ? `Speed ${v}. One day takes ${4 / v} seconds.` : "Pause. Everything can be done while paused."), game.speed === v));
-  const memos = s.memos.filter((m) => !m.done).length, mail = s.mail.filter((m) => !m.answered).length;
-  scr.button(memos ? `!${memos}` : "!", 240, 1, () => open("memos"), look(memos ? `${memos} memo(s) waiting for a decision.` : "Memos."), memos > 0);
-  scr.button(mail ? `@${mail}` : "@", 266, 1, () => open("pc", "mail"), look(mail ? `${mail} unread mail. Mail is never important. Ignoring it is.` : "No new mail."), mail > 0);
-  scr.button("Disk", 292, 1, () => open("pc", "save"), look("Save and load. Manual slots, no autosave."));
+  const memos = s.memos.filter((m) => !m.done).length, mail = s.mail.filter((m) => !m.answered).length, I = ART.icon;
+  scr.icon(I.memo, memos ? String(memos) : "", 218, 0.5, () => open("memos"), look(memos ? `${memos} memo(s) waiting for a decision.` : "Memos."), memos > 0);
+  scr.icon(I.mail, mail ? String(mail) : "", 247, 0.5, () => open("pc", "mail"), look(mail ? `${mail} unread mail. Mail is never important. Ignoring it is.` : "No new mail."), mail > 0);
+  scr.icon(I.disk, "Disk", 280, 0.5, () => open("pc", "save"), look("Save and load. Manual slots, no autosave."));
+}
+
+// Newest message in full, older ones above it as far as they fit.
+function logLines(s, n) {
+  let out = [];
+  for (let i = s.log.length - 1; i >= 0 && out.length < n; i--) {
+    const w = wrap(s.log[i], 51).map((l) => [l, i === s.log.length - 1 ? 15 : 7]);
+    if (out.length && out.length + w.length > n) break;
+    out = [...w, ...out];
+  }
+  if (out.length > n) out[n - 1][0] = out[n - 1][0].slice(0, 48) + "...";
+  return out.slice(0, n);
 }
 
 function drawMessage(scr, s, game) {
-  scr.box(0, 200, 320, 40, 0, 7);
+  scr.panel(0, 200, 320, 40, 1);
   const b = view.room >= 2 && view.sel ? box(s, view.sel) : null;
-  if (view.look) scr.para(view.look, 4, 203, 52, 14);
-  else if (view.moving) scr.text(`Moving ${view.moving.length}: click a cage in any rack.`, 4, 203, 14);
+  if (view.moving) scr.text(`Moving ${view.moving.length}: click a cage in any rack.`, 5, 203, 14);
   else {
-    const lines = b ? [...describe(s, b), s.log[s.log.length - 1] || ""] : s.log.slice(-3);
-    lines.forEach((l, i) => scr.text(l.slice(0, 52), 4, 203 + i * 8, b && i < 2 ? 15 : 11));
+    const lines = b ? [...describe(s, b).map((l) => [l, 14]), ...logLines(s, 1)] : logLines(s, 3);
+    lines.forEach(([l, c], i) => scr.text(l.slice(0, 52), 5, 203 + i * 8, c));
   }
   if (s.over) return;
-  const by = 228, S = sp(s);
-  let x = 4;
+  const by = 227.5, S = sp(s);
+  let x = 5;
   const btn = (lab, go, lk, on) => { x += scr.button(lab, x, by, go, lk ? look(lk) : null, on) + 3; };
   if (view.moving) btn("Cancel", () => (view.moving = null));
   else if (b && S.cohort) {
@@ -272,21 +358,21 @@ function drawMessage(scr, s, game) {
     btn(`Buy ${S.boxName} $${S.box}`, () => { game.act({ type: "buyBox", rack: view.slot.rack, slot: view.slot.slot }); view.slot = null; });
   }
   if (blocked(s)) btn(`Coffee $${PRICE.coffee}`, () => game.act({ type: "coffee" }), "Coffee wakes the Lazy Co-Worker. He leaves.");
-  if (s.cleared !== null) scr.button("Next level", 320 - 68, by, () => game.next(), look("Close the level and move on. Trust carries over; nothing else does."), true);
+  if (s.cleared !== null) scr.button(s.level === 7 ? " New game " : "Next level", 320 - 72, by, () => game.next(), look("Close the level and move on. Trust carries over; nothing else does."), true);
   const g = curGoal(s);
-  if (g && !g.line) scr.button("Courier", 320 - 52, by, () => game.act({ type: "courier" }),
+  if (g && !g.line) scr.button("Courier", 320 - 54, by, () => game.act({ type: "courier" }),
     look(`Ships up to ${eligibleCount(s)} eligible now. He also comes by himself at open+2 or at the deadline.${g.any ? "" : " Bred here only."}`));
 }
 
 // ---------- windows ----------
 function frame(scr, title, tabs = []) {
-  scr.hot(8, 14, 304, 185, null, null);
-  scr.box(8, 14, 304, 185, 1, 15);
-  scr.rect(9, 15, 302, 11, 9);
-  scr.text(title, 13, 17, 15);
-  let x = 296;
-  for (const [lab, key] of tabs.slice().reverse()) { x -= lab.length * 6 + 8; scr.button(lab, x, 15, () => { view.tab = key; view.page = 0; }, null, view.tab === key); }
-  scr.button("X", 297, 15, () => { view.win = null; view.look = null; });
+  scr.hot(0, 13, 320, 187, null, null);
+  scr.panel(8, 14, 304, 185, 1);
+  scr.img(ART.bar, 9, 15);
+  scr.shadowText(title, 13, 17, 14);
+  let x = 297;
+  for (const [lab, key] of tabs.slice().reverse()) { x -= lab.length * 6 + 9; scr.button(lab, x, 15, () => { view.tab = key; view.page = 0; }, null, view.tab === key); }
+  scr.button("X", 298, 15, () => { view.win = null; view.look = null; });
 }
 function pager(scr, n, per, x = 270, y = 184) {
   const pages = Math.max(1, Math.ceil(n / per));
@@ -349,7 +435,7 @@ function winDb(scr, s, game) {
   if (sp(s).cohort) return scr.para("Flies are cohorts: one bottle, one row. The animal db is for mammals, but it also prints Bureaucrat paperwork.", 16, 32, 48);
   if (!s.up.db) return scr.para(`Without the animal db you page through the clipboard: open the cages one by one. The db ($${PRICE.db}) lists every animal and prints Bureaucrat paperwork. Buy it at the Edward Creek kiosk.`, 16, 32, 48);
   const an = s.animals.slice().sort((a, b) => a.box - b.box || a.born - b.born), per = 15;
-  scr.text("Name       Cg S Pheno   Genes        H   S", 16, 30, 14);
+  scr.text("Name       Cg S Pheno   Genes          H   S", 16, 30, 14);
   an.slice(view.page * per, view.page * per + per).forEach((a, i) => {
     const y = 40 + i * 9;
     scr.text(`${label(s, a).slice(0, 10).padEnd(10)} ${String(a.box).padStart(2)} ${a.sex.toUpperCase()} ${shortPheno(s, a).padEnd(7)} ${shortGenes(s, a).padEnd(12)} ${String(a.health | 0).padStart(3)} ${String(a.stress | 0).padStart(3)}`, 16, y, a.reserve || a.line ? 14 : 15);
@@ -367,7 +453,7 @@ function winSave(scr, s, game) {
     if (m) scr.button("Load", 240, y - 2, () => { game.load(i); view.win = null; });
   });
   scr.para("Saves live in this browser only. Clear your site data and they are gone, like the Funder's promises.", 16, 140, 48, 7);
-  scr.button("New game", 16, 172, () => { game.newGame(); view.win = null; }, look("Start over from the intro. Trust resets to 10."));
+  scr.button("Quit to title", 16, 172, () => { view.title = true; }, look("Back to the title screen. Unsaved progress is lost."));
 }
 
 function winMemos(scr, s, game) {
@@ -469,7 +555,7 @@ function winGenetics(scr, s) {
   const pages = GENETICS_PAGES.slice(0, Math.max(1, s.level));
   view.page = Math.min(view.page, pages.length - 1);
   scr.para(pages[view.page], 16, 34, 48);
-  const loci = sp(s).loci.map((l) => `${l}/${l.toLowerCase()}: ${LOCI[l].dom} / ${LOCI[l].rec} (real symbol: ${LOCI[l].real})`);
+  const loci = sp(s).loci.map((l) => `${l}/${l.toLowerCase()}: ${LOCI[l].dom} / ${LOCI[l].rec} (real: ${LOCI[l].real})`);
   let y = 110;
   for (const t of loci) { scr.text(t.slice(0, 48), 16, y, 7); y += 10; }
   pager(scr, pages.length, 1);
@@ -494,7 +580,7 @@ function winCage(scr, s, game) {
   const ids = [...view.picked], n = ids.length;
   const price = s.up.sequencer ? S.test / 2 : S.test;
   let x = 12;
-  const btn = (lab, f, lk, y = 160) => { x += scr.button(lab, x, y, f, lk ? look(lk) : null) + 2; };
+  const btn = (lab, f, lk, y = 160) => { x += scr.button(lab, x, y, f, lk ? look(lk) : null) + 1; };
   btn("All", () => { view.picked = n === an.length ? new Set() : new Set(an.map((a) => a.id)); });
   btn("Move", () => { if (n) { view.moving = ids; view.win = null; view.picked = new Set(); } }, "Pick animals, press Move, then click the target cage. Mothers take their unweaned pups along.");
   btn("Reserve", () => game.act({ type: "reserve", ids }), "Reserved animals are never shipped, handed over or used in experiments.");
@@ -563,7 +649,7 @@ function winExps(scr, s, game) {
     const p = expPlan(s, e), ph = expPlan(s, e, true), run = s.running.find((r) => r.id === e.id);
     scr.text(`${e.id} ${e.name}`.slice(0, 36), 16, y, p.locked ? 8 : 14);
     scr.text(`T${e.tier} ${e.risk} C${e.c}`, 236, y, p.locked ? 8 : 7);
-    scr.text(`${e.n} ${S.plural}, ${e.days}d, ${e.mode === "all" ? `all-or-nothing (quota ${p.quota})` : "scaled"}: max $${p.max.funds}, trust +${p.max.trust}`.slice(0, 48), 16, y + 9, 7);
+    scr.text(`${e.n} ${S.plural}, ${e.days}d, ${e.mode === "all" ? `${p.quota} must succeed: ` : "scaled: max "}$${p.max.funds}, trust +${p.max.trust}`.slice(0, 48), 16, y + 9, 7);
     if (run) scr.text(`Running until day ${run.until}.`, 16, y + 19, 11);
     else if (p.done) scr.text("Done this level.", 16, y + 19, 10);
     else {
@@ -586,6 +672,7 @@ function winScientist(scr, s, game) {
   frame(scr, "THE MAD SCIENTIST");
   const S = sp(s);
   scr.para('"Contracts! I need subjects. You need money. Nobody needs to know details."', 16, 30, 48, 14);
+  scr.panel(260, 138, 46, 54, 0, true); scr.img(ART.face["Mad Scientist"], 261, 139);
   let y = 54;
   for (const c of lvl(s).contracts) {
     const done = s.contracts[c.id], shut = c.during && curGoal(s)?.id !== c.during;
@@ -630,49 +717,97 @@ function winPc(scr, s, game) {
 const WINS = { goals: winGoals, memos: winMemos, shop: winShop, welfare: winWelfare, genetics: winGenetics, cage: winCage, preview: winPreview,
   exps: winExps, scientist: winScientist, tests: winTests, freezer: winFreezer, pc: winPc };
 
-// ---------- intro checklist and end screens ----------
+// ---------- first day note, look box, dialogs, end screens, title ----------
 function drawTutorial(scr, s) {
-  const t = s.tut, tasks = [["goals", "Read goal board"], ["mail", "Reply to mail"], ["look", "Right click bottle"],
-    ["feed", "Feed the bottle"], ["books", "Both handbooks"], ["speed", "Speed up + pause"]];
+  const t = s.tut, tasks = [["goals", "Goal board"], ["look", "R-click fly bottle"], ["mail", "Reply to mail"],
+    ["books", "Two handbooks"], ["speed", "Speed and pause"], ["feed", "Feed fly bottle"]];
   const done = { ...t, books: t.welfare && t.genetics, speed: t.fast && t.pause };
-  scr.box(196, 30, 120, 66, 15, 0);
-  scr.text("FIRST DAY", 200, 33, 1);
-  tasks.forEach(([k, l], i) => scr.text(`${done[k] ? "x" : "-"} ${l}`.slice(0, 19), 200, 43 + i * 8, done[k] ? 2 : 0));
+  scr.panel(3, 156, 236, 42, COL.paper);
+  scr.text("FIRST DAY. Feeding the bottle ends it.", 7, 159, 4);
+  tasks.forEach(([k, l], i) => scr.text(`${done[k] ? "x" : "-"} ${l}`, 7 + (i % 2) * 108, 169 + (i >> 1) * 9, done[k] ? 2 : COL.ink));
+}
+
+// Sierra-style message window: any click closes it.
+function drawLook(scr) {
+  const l = wrap(view.look, 40), w = Math.max(...l.map((q) => q.length)) * 6 + 16, h = l.length * 9 + 13, x = Math.round((320 - w) / 2), y = Math.round(100 - h / 2);
+  const shut = () => (view.look = null);
+  scr.hot(0, 0, 320, 240, shut, shut, true);
+  scr.panel(x, y, w, h, COL.paper); scr.panel(x + 2, y + 2, w - 4, h - 4, COL.paper, true);
+  l.forEach((q, i) => scr.text(q, x + 8, y + 7 + i * 9, COL.ink));
+}
+
+// Talking-head window. buttons: [label, action, look].
+function talk(scr, who, title, text, buttons, note = "") {
+  const l = wrap(text, 35), nl = note ? wrap(note, 35) : [], rows = [[]];
+  let used = 0;
+  for (const b of buttons) {
+    const w = b[0].length * 6 + 10;
+    if (used && used + w > 214) { rows.push([]); used = 0; }
+    rows.at(-1).push(b); used += w;
+  }
+  const h = Math.max(74, (l.length + nl.length) * 9 + 27 + rows.length * 14), y = Math.round(106 - h / 2);
+  scr.hot(0, 0, 320, 240, null, null);
+  scr.panel(22, y, 276, h, 1);
+  scr.panel(28, y + 6, 46, 54, 0, true); scr.img(ART.face[who] || ART.face.PA, 29, y + 7);
+  scr.text(title, 81, y + 7, 14); scr.rect(81, y + 16, 210, 0.5, 9);
+  l.forEach((q, i) => scr.text(q, 81, y + 20 + i * 9));
+  nl.forEach((q, i) => scr.text(q, 81, y + 22 + (l.length + i) * 9, 12));
+  rows.forEach((row, i) => {
+    let x = 81;
+    for (const [lab, f, lk] of row) x += scr.button(lab, x, y + h - 1 - (rows.length - i) * 14, f, lk ? look(lk) : null) + 3;
+  });
+}
+function drawDialog(scr, s, game) {
+  const m = view.dlg;
+  if (m.done) return talk(scr, m.from, `${m.from}, day ${m.day}`, m.text, [["OK", () => (view.seen = m.id)]]);
+  talk(scr, m.from, `${m.from}, day ${m.day}`, m.text, [
+    ...m.choices.map((c, i) => [c.length > 22 ? c.replace(/ \(.*\)/, "") : c, () => { const n = s.log.length; game.act({ type: "memo", id: m.id, choice: i }); if (game.state.memos.find((q) => q.id === m.id)?.done) view.seen = m.id; else view.note = game.state.log[Math.min(n, game.state.log.length - 1)]; }]),
+    ["Later", () => (view.seen = m.id), `Leaves it in the memo tray${m.until >= 0 ? ` until day ${m.until}` : ""}.`],
+  ], view.note || (m.until >= 0 ? `Decide by day ${m.until}.` : ""));
 }
 
 function drawOver(scr, s, game) {
   const won = s.level === 7 && s.cleared !== null;
   if (view.win === "pc") return;
-  if (s.over) {
-    scr.box(50, 50, 220, 90, 1, 15);
-    scr.text("LEVEL LOST", 58, 58, 12);
-    scr.para(s.log[s.log.length - 1], 58, 72, 34);
-    scr.para(`Trust stays at ${s.trust}. Restarting resets funds, stock and upgrades.`, 58, 100, 34, 7);
-    scr.button("Restart level", 58, 124, () => { game.restart(); });
-    scr.button("Load", 150, 124, () => open("pc", "save"));
-  } else if (s.cleared !== null && !view.seenClear) {
-    scr.box(50, 50, 220, 90, 1, 15);
-    scr.text(won ? "YOU WIN" : s.level === 1 ? "PROMOTED: Colony Manager" : s.level === 0 ? "INTRO DONE" : `LEVEL ${s.level} CLEARED`, 58, 58, 10);
-    scr.para(won ? "RX-7 is a Proven line. The Funder sends a mail: 'Hypothetically, how do you feel about humans?'"
-      : s.level === 1 ? "The Funder presents a sash for job well done. It is the wrong size."
-      : s.level === 0 ? "The flies are fed and nobody died. Level 1 has real goals." : `Trust ${s.trust}. Stay to finish experiments, or move on.`, 58, 72, 34);
-    if (!won) scr.button("Next level", 58, 124, () => game.next());
-    scr.button(won ? "New game" : "Stay", won ? 58 : 140, 124, () => (won ? game.newGame() : (view.seenClear = true)));
+  const next = won ? ["New game", () => game.newGame()] : ["Next level", () => game.next()];
+  if (s.over === "lost") talk(scr, "Funder", "LEVEL LOST", `${s.log[s.log.length - 1]} Trust stays at ${s.trust}. Restarting resets funds, stock and upgrades.`,
+    [["Restart level", () => game.restart()], ["Load", () => open("pc", "save")]]);
+  else if (s.over === "closed") talk(scr, "PA", "CLOSING TIME", "The level's time is up. Please leave the building in an orderly and promoted fashion.", [next]);
+  else if (s.cleared !== null && !view.seenClear) {
+    const [who, title, text] = won ? ["Funder", "YOU WIN", "RX-7 is a Proven line. The audit is closed. Hypothetically: how do you feel about humans?"]
+      : s.level === 1 ? ["Keeper", "PROMOTED: COLONY MANAGER", "The Funder presents a sash for a job well done. It is the wrong size. You wear it anyway."]
+      : s.level === 0 ? ["PA", "FIRST DAY DONE", "The flies are fed and nobody died. Level 1 has real goals."]
+      : ["Funder", `LEVEL ${s.level} CLEARED`, `Good. I expected results, and here they are. Trust ${s.trust}. Stay until day ${closing(s)} to finish experiments, or move on.`];
+    talk(scr, who, title, text, [next, ["Stay", () => (view.seenClear = true)]]);
   }
 }
 
+function drawTitle(scr, game) {
+  scr.img(ART.title, 0, 0);
+  scr.shadowText("Small animals. Large funders.", 74, 94, 15);
+  const bs = [["New game", () => game.newGame()], ...game.slots().flatMap((m, i) => (m ? [[`Load ${i + 1}: L${m.level} D${m.day}`, () => game.load(i)]] : [])),
+    [document.fullscreenElement ? "Window" : "Full screen", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())]];
+  bs.forEach(([l, f], i) => scr.button(l, Math.round(160 - (l.length * 6 + 7) / 2), 226 - (bs.length - 1 - i) * 13, f));
+}
+
 export function draw(scr, game, t) {
+  scr.begin();
+  if (view.title) { drawTitle(scr, game); return scr.end(); }
   const s = game.state;
   if (view.level !== s.level || game.fresh) { resetView(s); game.fresh = false; }
-  scr.begin();
-  if (view.room === 0) drawOffice(scr, s, game);
+  if (view.room === 0) drawOffice(scr, s, game, t);
   else if (view.room === 1) drawLab(scr, s, t);
   else drawAnimalRoom(scr, s, t, game);
-  drawAvatar(scr, t);
   if (s.level === 0) drawTutorial(scr, s);
+  drawAvatar(scr, t);
   drawStatus(scr, s, game);
   drawMessage(scr, s, game);
-  if (view.win) WINS[view.win](scr, s, game);
   if (view.win === "pc" && !view.tab) view.tab = "mail";
-  drawOver(scr, s, game);
+  if (view.win) WINS[view.win](scr, s, game);
+  const m = s.over ? null : s.memos.filter((q) => q.id > view.seen).at(-1); // oldest unseen memo; time stands still while it is open
+  if (view.dlg?.id !== m?.id) view.note = "";
+  view.dlg = m || null;
+  if (m) drawDialog(scr, s, game); else drawOver(scr, s, game);
+  if (view.look) drawLook(scr);
+  scr.end();
 }

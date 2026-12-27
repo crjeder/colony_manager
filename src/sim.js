@@ -29,6 +29,7 @@ export const sp = (s) => SPECIES[lvl(s).species];
 export const curGoal = (s) => lvl(s).goals[s.goal.i];
 export const tier = (t) => (t >= 75 ? 3 : t >= 50 ? 2 : t >= 25 ? 1 : 0);
 export const overdueWindow = (g) => Math.ceil(0.25 * g.window);
+export const closing = (s) => lvl(s).goals.reduce((d, g) => d + g.window, 0); // last day of the level's total window
 export const rulesOf = (s) => RULES.slice(0, s.level);
 
 // ---------- genetics ----------
@@ -110,6 +111,7 @@ export function newLevel(level = 0, trust = 10, seed = 1) {
   memo(s, "Funder", L.memo);
   if (level === 0) s.mail.push({ id: s.nextMemo++, day: 0, text: "Welcome to the facility! Your badge is in the post. The flies are in the bottle. Please confirm receipt of this email. F.", answered: false });
   if (L.goals[0]) memo(s, "Funder", goalMemo(L.goals[0]));
+  if (level) say(s, `PA: Page ${level} of the Geneticist's Handbook is on the Office shelf.`);
   return s;
 }
 export const newGame = (seed) => newLevel(0, 10, seed);
@@ -272,8 +274,10 @@ function birth(s, rnd, f) {
   if (f.streak >= 4) { f.health = Math.max(0, f.health - 20); say(s, `${label(s, f)} is worn out: 4th litter in a row.`); }
   say(s, `${label(s, f)} had ${n} pups${defect ? ", some of them wobbly" : ""}.`);
   const g = curGoal(s);
-  if (g?.line === "proven" && f.line && s.round[f.id] === undefined)
+  if (g?.line === "proven" && f.line && s.round[f.id] === undefined) {
+    s.roundDay = s.day;
     s.round[f.id] = pups.every((q) => match(q, g.pheno) && q.g.K !== 2);
+  }
 }
 
 function tickMammals(s, rnd) {
@@ -294,6 +298,8 @@ function tickMammals(s, rnd) {
     b.clean = Math.max(0, b.clean - (an.length ? (over ? 20 : 10) : 0));
     if (rackOf(s, b).wetUntil > s.day) b.clean = 0;
     if (b.isolate === s.day) { b.sick = false; say(s, `Cage ${b.id} is out of isolation. Disease gone.`); }
+    if (over && !b.over && s.level >= 3) say(s, `PA: Cage ${b.id} is above ${S.cap} adults. That is rule R3, in case anyone is counting.`);
+    b.over = over;
     const rival = matureMales(s, b.id).length >= 2;
     b.rivalry = rival ? b.rivalry + 1 : 0;
     if (b.rivalry > 3) s.flags.r6 = true;
@@ -307,6 +313,7 @@ function tickMammals(s, rnd) {
       addStress(s, a, (over ? 5 : 0) + (rival && a.sex === "m" && mature(s, a) ? 10 : 0));
       a.stress = Math.max(0, a.stress - (b.enrich ? 8 : 5));
       a.hi = a.stress >= 90 ? a.hi + 1 : 0;
+      if (a.hi === 3) say(s, `${label(s, a)} bit someone. It has had enough.`);
       a.over70 = a.stress > 70 ? a.over70 + 1 : 0;
       if (a.over70 > 3) s.flags.r5 = true;
       if (a.preg && ((a.health < 30 && rnd() < 0.1) || (a.stress >= 70 && rnd() < 0.05))) {
@@ -387,7 +394,7 @@ function finishGoal(s, result) {
 function clear(s) {
   s.cleared = s.day;
   s.goal.i = lvl(s).goals.length;
-  memo(s, "Funder", s.level === 7 ? "The audit is closed. RX-7 is a success. The Funder would like a word about humans."
+  say(s, s.level === 7 ? "Funder: The audit is closed. RX-7 is a success. The Funder would like a word about humans."
     : s.level === 0 ? "Intro done. The flies are fed. Promotion track starts now." : `Level ${s.level} cleared. Stay to finish experiments, or move on.`);
 }
 function lose(s, why) { s.over = "lost"; say(s, why); }
@@ -418,7 +425,11 @@ function checkLine(s, g) {
   const fem = s.animals.filter((a) => a.line && a.sex === "f");
   s.goal.got = fem.filter((a) => s.round[a.id] !== undefined).length;
   if (!fem.length || fem.some((a) => s.round[a.id] === undefined)) return;
-  if (fem.every((a) => s.round[a.id])) { say(s, "Inspector: one clean round. RX-7 is a Proven line."); return pay(s, g); }
+  if (fem.every((a) => s.round[a.id])) {
+    if (s.day < s.roundDay + sp(s).wean) return; // the Inspector looks at weaned litters
+    say(s, "Inspector: one clean round. RX-7 is a Proven line.");
+    return pay(s, g);
+  }
   s.round = {};
   s.goal.got = 0;
   say(s, "Inspector: a litter did not breed true. The round is spoiled; the next round counts.");
@@ -433,6 +444,7 @@ function courier(s, rnd, manual) {
   const n = take(s, rnd, g, open);
   if (!n) { if (manual) say(s, "Courier: nothing eligible. He shrugs, which is his one joke."); return; }
   s.goal.got += n;
+  s.visit = { who: "courier", day: s.day };
   say(s, `Courier took ${n} ${sp(s).plural} for ${g.id}. ${g.count - s.goal.got} to go.`);
   if (s.goal.got >= g.count) pay(s, g);
 }
@@ -556,6 +568,7 @@ function finishExp(s, rnd, r) {
   }
   if (r.ok >= quota(e)) {
     s.funds += max.funds; s.trust = Math.min(100, s.trust + max.trust);
+    if (e.id === "E7.2") memo(s, "Funder", "The rat ran the quarterly meeting. Nobody noticed. I am thinking about the next species. It wears ties.");
     return say(s, `${e.id} succeeded (${r.ok}/${quota(e)}): +$${max.funds}, trust +${max.trust}.`);
   }
   const pen = Math.ceil(max.trust / 3);
@@ -590,6 +603,7 @@ export function ruleCheck(s) {
 
 function inspect(s, I) {
   I.done = true;
+  s.visit = { who: "inspector", day: s.day };
   const fails = ruleCheck(s).filter((r) => !r.ok);
   const list = fails.map((r) => r.id).join(", ");
   for (const b of s.boxes) b.maxEmpty = b.empty;
@@ -641,7 +655,7 @@ function event(s, rnd, ev) {
     case "proposal":
     case "list":
       return memo(s, "Bureaucrat", ev.kind === "list" ? "A High-risk experiment! I need a complete list of animals. In triplicate." : "Your experiment proposal form is missing. Please file form EX-7b.",
-        "paper", ["Print it (animal db)", `Keeper does it (${ev.kind === "list" ? 2 : 1} day)`], d + 3, { days: ev.kind === "list" ? 2 : 1 });
+        "paper", ["Print it (animal db)", `Keeper does it (${ev.kind === "list" ? "2 days" : "1 day"})`], d + 3, { days: ev.kind === "list" ? 2 : 1 });
     case "course":
       return memo(s, "Bureaucrat", "Trust is low. A compliance course is recommended. Strongly. By me.", "course", ["Take it (+3 trust)", "Skip (-3 trust)"], d + 3);
     case "mixup":
@@ -679,6 +693,7 @@ function event(s, rnd, ev) {
         for (const c of b.cohorts) { const t = thin(c.fl, 0.05); n += sum(c.fl) - sum(t); c.fl = t; }
         return memo(s, "PA", `${n} flies escaped from bottle ${b.id}. They are in the coffee now.`);
       }
+      if (rnd() > s.animals.length / 40) return; // scales with animal count
       const a = pickOne(rnd, s.animals.filter((x) => !x.line && weaned(s, x)));
       if (!a) return;
       kill(s, a, "escaped. It is somewhere in the walls now");
@@ -878,7 +893,9 @@ export function tick(state) {
   dailyEvents(s, rnd);
   if (!s.over) settle(s, rnd);
   s.negDays = s.funds < 0 ? s.negDays + 1 : 0;
-  if (!s.over) {
+  if (!s.over && s.level && s.cleared !== null) {
+    if (s.day >= closing(s)) { s.over = "closed"; say(s, "PA: Closing time. The level is over."); }
+  } else if (!s.over) {
     const price = S.cohort ? S.ship + 2 * S.catalog : 2 * S.catalog;
     if (!subjects(s) && !s.orders.length && !s.parcels.length && !s.thaw && !s.running.some((r) => r.taken) && s.funds < price + (s.up.catalog ? 0 : PRICE.catalog))
       lose(s, `No ${S.plural} left and no money to buy more. Level lost.`);
