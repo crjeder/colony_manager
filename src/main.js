@@ -16,7 +16,7 @@ const game = {
   fresh: true,
   setSpeed(v) { game.speed = v; },
   act(a) { game.state = act(game.state, a); },
-  set(s) { game.state = s; game.speed = 1; game.fresh = true; },
+  set(s) { game.state = s; game.speed = 1; game.fresh = true; view.title = false; },
   next() { const s = game.state; game.set(s.level >= 7 ? newGame(seed()) : newLevel(s.level + 1, s.trust, seed())); },
   restart() { game.set(newLevel(game.state.level, game.state.trust, seed())); },
   newGame() { game.set(newGame(seed())); },
@@ -30,7 +30,8 @@ if (import.meta.env?.DEV) Object.assign(window, { game, newLevel, view }); // de
 const scr = createScreen(document.getElementById("screen"));
 let last = performance.now(), acc = 0;
 (function frame(now) {
-  acc += (now - last) * game.speed;
+  // the clock stops for the title and for dialogs; a hidden tab must not fast-forward the colony
+  if (!view.title && !view.dlg) acc += Math.min(250, now - last) * game.speed;
   last = now;
   while (acc >= DAY_MS) { acc -= DAY_MS; game.state = tick(game.state); }
   draw(scr, game, now);

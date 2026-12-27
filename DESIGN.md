@@ -299,6 +299,7 @@ Every item is available in every level in v1, with two exceptions: hiring keeper
 - Animal room: up to 6 racks; feeding, cleaning, petting, moving subjects.
 - Walking avatar (Sierra Adventures style). The avatar needs to walk to the correct location to use resources like the PC. Clicking a door lets the avatar walk to it, when it has reached the door, the room changes. "Blocked" means the object is unusable, avatar still can walk around.
 - Screen: 640 x 480, fixed 256-colour palette, bitmap font. Top status bar (day, funds, trust, speed buttons, mail icon). Middle is the room backdrop with clickable hotspots. Bottom is the message box for look-at text and context buttons.
+- Title screen with New game, Load and Full screen. New memos open as a portrait dialog; the clock stops while one is open, and "Later" leaves a decision in the memo tray.
 - Left click = Do (select, use, confirm). Right click = Look (description, joke, or the exact percentage behind a chance).
 - Technology matches Sierra's Creative Interpreter (SCI2, VGA)
 - Windows (Punnett grid, cohort card, experiment sheet, mail, goal board) are drawn inside the canvas, not as DOM. The two-locus Punnett grid (16 cells) is the layout to prototype first.

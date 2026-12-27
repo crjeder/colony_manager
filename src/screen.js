@@ -1,88 +1,94 @@
-// 640x480 VGA canvas addressed in logical 320x240 units (K = 2), fixed 256-colour palette, mouse-only hotspots.
+// 640x480 VGA canvas addressed in logical 320x240 units (K = 2), mouse-only hotspots. Colours are palette indices.
+import { PAL, mask, canvas } from "./paint.js";
+import { pointer } from "./sprites.js";
+export { PAL };
 export const W = 320, H = 240, K = 2, CW = 6, CH = 8;
-const hex = (...v) => "#" + v.map((x) => x.toString(16).padStart(2, "0")).join("");
-// Like the VGA BIOS palette: the 16 EGA colours first (UI indices 0-15), then a 6x6x6 colour cube and 24 greys.
-export const PAL = ["#000000", "#0000AA", "#00AA00", "#00AAAA", "#AA0000", "#AA00AA", "#AA5500", "#AAAAAA",
-  "#555555", "#5555FF", "#55FF55", "#55FFFF", "#FF5555", "#FF55FF", "#FFFF55", "#FFFFFF",
-  ...Array.from({ length: 216 }, (_, i) => hex(((i / 36) | 0) * 51, (((i / 6) | 0) % 6) * 51, (i % 6) * 51)),
-  ...Array.from({ length: 24 }, (_, i) => hex(8 + i * 10, 8 + i * 10, 8 + i * 10))];
 
-// No font data in the repo: glyphs are rasterised once from the system monospace font at native size and thresholded to 1-bit.
 const glyphs = new Map();
-function glyph(ch, color) {
-  const key = ch + color;
-  let g = glyphs.get(key);
-  if (g) return g;
-  g = document.createElement("canvas");
-  g.width = CW * K; g.height = CH * K;
-  const c = g.getContext("2d", { willReadFrequently: true });
-  c.font = "bold 15px monospace";
-  c.textBaseline = "alphabetic";
-  c.fillStyle = "#fff";
-  const t = ch === "0" ? "O" : ch; // slashed zero reads as B/D at this size
-  c.fillText(t, Math.round((g.width - c.measureText(t).width) / 2), 13);
-  const d = c.getImageData(0, 0, g.width, g.height);
-  const [r, gg, b] = [1, 3, 5].map((i) => parseInt(PAL[color].slice(i, i + 2), 16));
-  for (let i = 0; i < d.data.length; i += 4) {
-    const on = d.data[i + 3] > 110;
-    d.data[i] = r; d.data[i + 1] = gg; d.data[i + 2] = b; d.data[i + 3] = on ? 255 : 0;
-  }
-  c.putImageData(d, 0, 0);
-  glyphs.set(key, g);
-  return g;
+function glyph(ch, color, n = 1) { // n: 1 = normal text, 0 = half size for signs in the scene
+  const key = ch + color + ":" + n;
+  if (!glyphs.has(key)) glyphs.set(key, canvas(CW << n, CH << n, (g) => {
+    g.fillStyle = PAL[color];
+    mask(ch, n).forEach((row, y) => row.forEach((on, x) => on && g.fillRect(x, y, 1, 1)));
+  }));
+  return glyphs.get(key);
 }
 
-export function createScreen(canvas) {
-  canvas.width = W * K; canvas.height = H * K;
-  const ctx = canvas.getContext("2d");
+export function wrap(str, cols) {
+  const out = [];
+  let l = "";
+  for (const w of str.split(" ")) {
+    if (l && (l + " " + w).length > cols) { out.push(l); l = w; } else l = l ? l + " " + w : w;
+  }
+  return [...out, l];
+}
+
+export function createScreen(el) {
+  el.width = W * K; el.height = H * K;
+  const ctx = el.getContext("2d");
   ctx.scale(K, K);
   ctx.imageSmoothingEnabled = false;
-  let hits = [];
+  let hits = [], cursors = {}, mouse = null, shown = "";
 
+  // integer upscale in device pixels, so pixels stay square and sharp on scaled displays too
   const fit = () => {
-    const k = Math.max(1, Math.floor(Math.min(innerWidth / (W * K), innerHeight / (H * K))));
-    canvas.style.width = W * K * k + "px";
-    canvas.style.height = H * K * k + "px";
+    const d = devicePixelRatio || 1, k = Math.max(1, Math.floor(Math.min((innerWidth * d) / (W * K), (innerHeight * d) / (H * K)))) / d;
+    el.style.width = W * K * k + "px";
+    el.style.height = H * K * k + "px";
+    const c = Math.max(1, Math.round(k * 1.5));
+    cursors = { arrow: pointer("arrow", c), hand: pointer("hand", c), eye: pointer("eye", c) };
+    shown = "";
   };
   fit();
   addEventListener("resize", fit);
 
-  const at = (e) => {
-    const r = canvas.getBoundingClientRect();
-    const x = Math.floor(((e.clientX - r.left) * W) / r.width), y = Math.floor(((e.clientY - r.top) * H) / r.height);
-    return [...hits].reverse().find((h) => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h);
+  const pos = (e) => {
+    const r = el.getBoundingClientRect();
+    return [Math.floor(((e.clientX - r.left) * W) / r.width), Math.floor(((e.clientY - r.top) * H) / r.height)];
   };
-  canvas.addEventListener("click", (e) => at(e)?.go?.());
-  canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); at(e)?.look?.(); });
+  const at = (p) => p && hits.findLast((h) => p[0] >= h.x && p[0] < h.x + h.w && p[1] >= h.y && p[1] < h.y + h.h);
+  el.addEventListener("click", (e) => { const p = pos(e); at(p)?.go?.(...p); });
+  el.addEventListener("contextmenu", (e) => { e.preventDefault(); at(pos(e))?.look?.(); });
+  el.addEventListener("mousemove", (e) => { mouse = pos(e); });
+  el.addEventListener("mouseleave", () => { mouse = null; });
 
   const s = {
     begin() { hits = []; },
+    // the pointer tells what a click does: hand = Do, eye = Look only; floor clicks keep the arrow
+    end() { const h = at(mouse), c = h?.go && !h.quiet ? "hand" : h?.look ? "eye" : "arrow"; if (c !== shown) { shown = c; el.style.cursor = cursors[c]; } },
+    over(x, y, w, h) { return !!mouse && mouse[0] >= x && mouse[0] < x + w && mouse[1] >= y && mouse[1] < y + h; },
     rect(x, y, w, h, c) { ctx.fillStyle = PAL[c]; ctx.fillRect(x, y, w, h); },
     box(x, y, w, h, fill, line) { s.rect(x, y, w, h, line); s.rect(x + 1, y + 1, w - 2, h - 2, fill); },
-    // native-resolution bitmap at logical position
-    img(c, x, y) { ctx.drawImage(c, Math.round(x * K) / K, Math.round(y * K) / K, c.width / K, c.height / K); },
-    imgS(c, x, y, w, h) { ctx.drawImage(c, x, y, w, h); },
-    text(str, x, y, c = 15) {
-      for (let i = 0; i < str.length; i++) if (str[i] !== " ") ctx.drawImage(glyph(str[i], c), x + i * CW, y, CW, CH);
+    // raised (or sunken) panel with a dark rim and one native pixel of bevel
+    panel(x, y, w, h, fill, sunk = false) {
+      s.rect(x, y, w, h, 0);
+      s.rect(x + 0.5, y + 0.5, w - 1, h - 1, sunk ? 0 : 7);
+      s.rect(x + 1, y + 1, w - 1.5, h - 1.5, sunk ? 8 : 0);
+      s.rect(x + 1, y + 1, w - 2, h - 2, fill);
     },
-    hot(x, y, w, h, go, look) { hits.push({ x, y, w, h, go, look }); },
+    // bitmap at its native resolution, or its bottom h native rows only
+    img(c, x, y, h = c.height) { ctx.drawImage(c, 0, c.height - h, c.width, h, Math.round(x * K) / K, Math.round(y * K) / K, c.width / K, h / K); },
+    text(str, x, y, c = 15) { for (let i = 0; i < str.length; i++) if (str[i] !== " ") ctx.drawImage(glyph(str[i], c), x + i * CW, y, CW, CH); },
+    shadowText(str, x, y, c = 15) { s.text(str, x + 0.5, y + 0.5, 0); s.text(str, x, y, c); },
+    small(str, x, y, c = 15) { [...str].forEach((ch, i) => ctx.drawImage(glyph(ch, c, 0), x + (i * CW) / 2, y, CW / 2, CH / 2)); },
+    hot(x, y, w, h, go, look, quiet = false) { hits.push({ x, y, w, h, go, look, quiet }); },
     button(label, x, y, go, look, on = false) {
-      const w = label.length * CW + 6;
-      s.box(x, y, w, 11, on ? 9 : 8, 15);
-      s.text(label, x + 3, y + 2);
+      const w = label.length * CW + 7, hov = s.over(x, y, w, 11);
+      s.panel(x, y, w, 11, on || hov ? 9 : 8);
+      s.shadowText(label, x + 4, y + 2, on ? 14 : 15);
       s.hot(x, y, w, 11, go, look);
       return w;
     },
-    // word-wrapped text, returns the next free y
-    para(str, x, y, cols, c = 15) {
-      let line = "";
-      for (const w of str.split(" ")) {
-        if ((line + " " + w).trim().length > cols) { s.text(line, x, y, c); y += CH + 1; line = w; }
-        else line = (line + " " + w).trim();
-      }
-      s.text(line, x, y, c);
-      return y + CH + 1;
+    icon(img, label, x, y, go, look, on = false) {
+      const w = 14 + label.length * CW;
+      s.panel(x, y, w, 12, on || s.over(x, y, w, 12) ? 9 : 8);
+      s.img(img, x + 2, y + 1.5);
+      s.shadowText(label, x + 12, y + 2, 14);
+      s.hot(x, y, w, 12, go, look);
+      return w;
     },
+    // word-wrapped text, returns the next free y
+    para(str, x, y, cols, c = 15) { for (const l of wrap(str, cols)) { s.text(l, x, y, c); y += CH + 1; } return y; },
     ctx,
   };
   return s;

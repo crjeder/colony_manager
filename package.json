@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node test/sim.test.js"
+    "test": "node test/sim.test.js && node test/balance.test.js"
   },
   "keywords": [],
   "author": "",
